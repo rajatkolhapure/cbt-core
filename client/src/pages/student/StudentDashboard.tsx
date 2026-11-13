@@ -370,10 +370,7 @@ export const StudentDashboard: React.FC = () => {
 
           <div className="mb-8 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-3xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#C85A32]/30 bg-[#C85A32]/10 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[.16em] text-[#E59876]">
-                <span className="size-1.5 rounded-full bg-[#C85A32] inline-block animate-pulse" />
-                OFFICIAL COMPUTER BASED TESTING PLATFORM
-              </div>
+
               <h1 className="text-3xl font-bold tracking-[-.04em] sm:text-4xl md:text-5xl text-[#F3F4F6]">
                 Welcome back, <span className="text-[#D4A373]">{candidateName.split(' ')[0]}</span>
               </h1>
