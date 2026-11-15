@@ -3,7 +3,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
 interface MathRendererProps {
-  content: string;
+  content?: any;
   className?: string;
   inline?: boolean;
 }
@@ -17,7 +17,18 @@ export const MathRenderer: React.FC<MathRendererProps> = ({
 
   useEffect(() => {
     if (!containerRef.current) return;
-    if (!content) {
+
+    // Safely extract string content even if an object ({ text, latex, value }) or null/number is passed
+    const safeContent: string =
+      typeof content === 'string'
+        ? content
+        : content && typeof content === 'object'
+        ? (content.latex || content.text || content.value || '')
+        : content != null
+        ? String(content)
+        : '';
+
+    if (!safeContent) {
       containerRef.current.innerHTML = '';
       return;
     }
@@ -25,7 +36,7 @@ export const MathRenderer: React.FC<MathRendererProps> = ({
     try {
       // Split text by $$...$$ (display) and $...$ (inline)
       const regex = /(\$\$[\s\S]+?\$\$|\$[^\$\n]+?\$)/g;
-      const parts = content.split(regex);
+      const parts = safeContent.split(regex);
 
       containerRef.current.innerHTML = '';
 
@@ -71,7 +82,7 @@ export const MathRenderer: React.FC<MathRendererProps> = ({
     } catch {
       // Graceful fallback if anything unexpected happens
       if (containerRef.current) {
-        containerRef.current.textContent = content;
+        containerRef.current.textContent = typeof content === 'string' ? content : safeContent;
       }
     }
   }, [content]);

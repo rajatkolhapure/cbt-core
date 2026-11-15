@@ -9,6 +9,10 @@ import {
   createChapterSchema,
   bulkImportQuestionsSchema,
 } from '../validators/question.validators';
+import {
+  aiVerifyBatchSchema,
+  importVerifiedSchema,
+} from '../validators/import.validators';
 
 const router = Router();
 
@@ -47,6 +51,20 @@ router.post(
   requireAdmin,
   validate(bulkImportQuestionsSchema),
   (req, res, next) => questionController.bulkImport(req, res, next)
+);
+
+router.post(
+  '/ai-verify-batch',
+  requireAdmin,
+  validate(aiVerifyBatchSchema),
+  (req, res, next) => questionController.aiVerifyBatch(req, res, next)
+);
+
+router.post(
+  '/import-verified',
+  requireAdmin,
+  validate(importVerifiedSchema),
+  (req, res, next) => questionController.importVerified(req, res, next)
 );
 
 router.put(
