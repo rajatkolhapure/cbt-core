@@ -8,6 +8,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import QuestionBankPage from './pages/admin/QuestionBankPage';
+import QuestionImportPage from './pages/admin/QuestionImportPage';
 import ExamManagementPage from './pages/admin/ExamManagementPage';
 import StudentManagementPage from './pages/admin/StudentManagementPage';
 import ResultsAnalyticsPage from './pages/admin/ResultsAnalyticsPage';
@@ -61,6 +62,7 @@ export function App() {
               <Route index element={<DashboardPage />} />
               <Route path="live" element={<LiveMonitoringPage />} />
               <Route path="questions" element={<QuestionBankPage />} />
+              <Route path="questions/import" element={<QuestionImportPage />} />
               <Route path="exams" element={<ExamManagementPage />} />
               <Route path="students" element={<StudentManagementPage />} />
               <Route path="results" element={<ResultsAnalyticsPage />} />

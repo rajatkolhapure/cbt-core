@@ -14,9 +14,12 @@ import {
   AlertCircle,
   X,
   BookOpen,
+  Sparkles,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export const QuestionBankPage: React.FC = () => {
+  const navigate = useNavigate();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -252,6 +255,13 @@ export const QuestionBankPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => navigate('/admin/questions/import')}
+            className="inline-flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded transition shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span>AI Importer</span>
+          </button>
           <button
             onClick={() => setIsSubjectModalOpen(true)}
             className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3 py-2 rounded border border-slate-300 transition"
