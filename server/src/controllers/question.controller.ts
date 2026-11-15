@@ -1,5 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { questionService } from '../services/question.service';
+import { verifyQuestionBatch } from '../services/aiVerification.service';
+import { importVerifiedQuestions } from '../services/questionImport.service';
 import type { AuthRequest } from '../middleware/auth.middleware';
 
 export class QuestionController {
@@ -98,6 +100,26 @@ export class QuestionController {
     try {
       const chapter = await questionService.createChapter(req.body);
       res.status(201).json({ message: 'Chapter created successfully', chapter });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async aiVerifyBatch(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const { questions, apiKey } = req.body;
+      const results = await verifyQuestionBatch(questions, apiKey);
+      res.json({ success: true, results });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async importVerified(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const { questions } = req.body;
+      const result = await importVerifiedQuestions(questions);
+      res.status(201).json({ success: true, ...result });
     } catch (error) {
       next(error);
     }

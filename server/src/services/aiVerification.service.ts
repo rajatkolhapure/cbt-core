@@ -78,7 +78,7 @@ export function validateQuestionDeterministic(question: any): string | null {
     return 'Invalid question payload: must be a non-null object';
   }
 
-  const text = question.text ?? question.question ?? question.questionText;
+  const text = question.text ?? question.latexQuestion ?? question.question ?? question.questionText;
   if (typeof text !== 'string' || text.trim().length === 0) {
     return 'Question text is empty or missing';
   }
@@ -93,21 +93,22 @@ export function validateQuestionDeterministic(question: any): string | null {
   const isNumerical = qType === 'NUMERICAL' || qType === 'INTEGER' || qType === 'NUMERIC';
 
   if (!isNumerical) {
-    if (!question.options) {
+    const rawOptions = question.options ?? question.latexOptions;
+    if (!rawOptions) {
       return 'Missing options for multiple choice question';
     }
 
-    if (Array.isArray(question.options)) {
-      if (question.options.length < 4) {
-        return `Question missing options: expected at least 4 options, found ${question.options.length}`;
+    if (Array.isArray(rawOptions)) {
+      if (rawOptions.length < 4) {
+        return `Question missing options: expected at least 4 options, found ${rawOptions.length}`;
       }
-      for (let i = 0; i < question.options.length; i++) {
-        const opt = question.options[i];
+      for (let i = 0; i < rawOptions.length; i++) {
+        const opt = rawOptions[i];
         const optText =
           typeof opt === 'string'
             ? opt
             : opt && typeof opt === 'object'
-              ? (opt.text ?? opt.value ?? '')
+              ? (opt.latex ?? opt.text ?? opt.value ?? '')
               : '';
         if (typeof optText !== 'string' || optText.trim().length === 0) {
           return `Option ${i + 1} is empty`;
@@ -116,18 +117,18 @@ export function validateQuestionDeterministic(question: any): string | null {
           return `LaTeX syntax error: unclosed or mismatched brace in option ${i + 1}`;
         }
       }
-    } else if (typeof question.options === 'object') {
-      const keys = Object.keys(question.options);
+    } else if (typeof rawOptions === 'object') {
+      const keys = Object.keys(rawOptions);
       if (keys.length < 4) {
         return `Question missing options: expected at least 4 options, found ${keys.length}`;
       }
       for (const key of keys) {
-        const optVal = question.options[key];
+        const optVal = rawOptions[key];
         const optText =
           typeof optVal === 'string'
             ? optVal
             : optVal && typeof optVal === 'object'
-              ? (optVal.text ?? optVal.value ?? '')
+              ? (optVal.latex ?? optVal.text ?? optVal.value ?? '')
               : '';
         if (typeof optText !== 'string' || optText.trim().length === 0) {
           return `Option ${key} is empty`;
