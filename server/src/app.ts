@@ -117,11 +117,22 @@ ensureUploadDirs();
 app.use('/uploads', express.static(getUploadDirs().uploadsDir));
 
 // Static assets & SPA fallback (serves built React frontend from client/dist)
-const clientDistPath = path.resolve(__dirname, '../../client/dist');
-if (fs.existsSync(clientDistPath)) {
-  app.use(express.static(clientDistPath));
+const clientDistCandidates = [
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(process.cwd(), 'client/dist'),
+  path.resolve(process.cwd(), '../client/dist'),
+];
+const clientDistPath = clientDistCandidates.find((p) => fs.existsSync(p));
+
+if (clientDistPath) {
+  app.use(express.static(clientDistPath, { dotfiles: 'allow' }));
+  const indexHtmlPath = path.join(clientDistPath, 'index.html');
   app.get(/^(?!\/(api|uploads)).*/, (_req, res) => {
-    res.sendFile(path.join(clientDistPath, 'index.html'));
+    try {
+      res.type('html').send(fs.readFileSync(indexHtmlPath, 'utf-8'));
+    } catch {
+      res.sendFile(indexHtmlPath, { dotfiles: 'allow' });
+    }
   });
 }
 

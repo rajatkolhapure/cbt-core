@@ -142,16 +142,40 @@ export const QuestionImportPage: React.FC = () => {
     reader.readAsText(file);
   };
 
+  const normalizeOptionText = (opt: any): string => {
+    if (typeof opt === 'string') return opt;
+    if (opt && typeof opt === 'object') {
+      return opt.latex || opt.text || opt.value || JSON.stringify(opt);
+    }
+    return opt != null ? String(opt) : '';
+  };
+
   const parseJsonToList = (jsonStr: string): any[] => {
     const parsed = JSON.parse(jsonStr);
+    let rawList: any[] = [];
     if (Array.isArray(parsed)) {
-      return parsed;
+      rawList = parsed;
     } else if (parsed && Array.isArray(parsed.questions)) {
-      return parsed.questions;
+      rawList = parsed.questions;
     } else if (parsed && typeof parsed === 'object') {
-      return [parsed];
+      rawList = [parsed];
     }
-    return [];
+
+    return rawList.map((q) => {
+      // Prioritize latexOptions if available, falling back to options
+      const rawOpts = q.latexOptions && q.latexOptions.length > 0 ? q.latexOptions : q.options || [];
+      const normalizedOptions: string[] = Array.isArray(rawOpts)
+        ? rawOpts.map(normalizeOptionText)
+        : typeof rawOpts === 'object' && rawOpts !== null
+        ? Object.values(rawOpts).map(normalizeOptionText)
+        : [];
+
+      return {
+        ...q,
+        options: normalizedOptions,
+        latexOptions: normalizedOptions,
+      };
+    });
   };
 
   // Parse JSON and initialize questions from manual textarea
