@@ -46,6 +46,7 @@ interface QuestionItem {
 export const QuestionImportPage: React.FC = () => {
   // Input states
   const [rawJsonInput, setRawJsonInput] = useState<string>('');
+  const [uploadedFileInfo, setUploadedFileInfo] = useState<{ name: string; size: string; count: number } | null>(null);
   const [apiKeyOverride, setApiKeyOverride] = useState<string>('');
   const [showApiKeyInfo, setShowApiKeyInfo] = useState<boolean>(false);
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
@@ -59,9 +60,12 @@ export const QuestionImportPage: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [batchSize, setBatchSize] = useState<number>(5);
   const [filterTab, setFilterTab] = useState<'ALL' | 'PASSED' | 'FLAGGED'>('ALL');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const pageSize = 10;
 
   // Import / Export action states
   const [isImportingVerified, setIsImportingVerified] = useState<boolean>(false);
+  const [importProgressText, setImportProgressText] = useState<string>('');
   const [importSuccessModal, setImportSuccessModal] = useState<{ count: number } | null>(null);
 
   // Drag and drop ref
@@ -106,28 +110,54 @@ export const QuestionImportPage: React.FC = () => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        setRawJsonInput(content);
-        parseAndLoadJson(content);
+      try {
+        const content = event.target?.result as string;
+        if (content) {
+          const list = parseJsonToList(content);
+          const formatted: QuestionItem[] = list.map((q) => ({
+            ...q,
+            verificationStatus: 'pending',
+            flagReason: null,
+          }));
+
+          setQuestions(formatted);
+          setCurrentIndex(0);
+          setCurrentPage(1);
+          setIsProcessing(false);
+          setIsPaused(false);
+          setRawJsonInput('');
+          setUploadedFileInfo({
+            name: file.name,
+            size: (file.size / 1024).toFixed(1) + ' KB',
+            count: formatted.length,
+          });
+        }
+      } catch (err: any) {
+        alert('Invalid JSON file format: ' + err.message);
       }
+    };
+    reader.onerror = () => {
+      alert('Failed to read the selected file.');
     };
     reader.readAsText(file);
   };
 
-  // Parse JSON and initialize questions
+  const parseJsonToList = (jsonStr: string): any[] => {
+    const parsed = JSON.parse(jsonStr);
+    if (Array.isArray(parsed)) {
+      return parsed;
+    } else if (parsed && Array.isArray(parsed.questions)) {
+      return parsed.questions;
+    } else if (parsed && typeof parsed === 'object') {
+      return [parsed];
+    }
+    return [];
+  };
+
+  // Parse JSON and initialize questions from manual textarea
   const parseAndLoadJson = (jsonStr: string) => {
     try {
-      const parsed = JSON.parse(jsonStr);
-      let list: any[] = [];
-      if (Array.isArray(parsed)) {
-        list = parsed;
-      } else if (parsed && Array.isArray(parsed.questions)) {
-        list = parsed.questions;
-      } else if (parsed && typeof parsed === 'object') {
-        list = [parsed];
-      }
-
+      const list = parseJsonToList(jsonStr);
       const formatted: QuestionItem[] = list.map((q) => ({
         ...q,
         verificationStatus: 'pending',
@@ -136,8 +166,10 @@ export const QuestionImportPage: React.FC = () => {
 
       setQuestions(formatted);
       setCurrentIndex(0);
+      setCurrentPage(1);
       setIsProcessing(false);
       setIsPaused(false);
+      setUploadedFileInfo(null);
     } catch (err: any) {
       alert('Invalid JSON format: ' + err.message);
     }
@@ -244,7 +276,7 @@ export const QuestionImportPage: React.FC = () => {
     );
   };
 
-  // Import All Passed Questions
+  // Import All Passed Questions in safe chunks
   const handleImportVerified = async () => {
     const passedQuestions = questions.filter((q) => q.verificationStatus === 'passed');
     if (passedQuestions.length === 0) {
@@ -258,6 +290,7 @@ export const QuestionImportPage: React.FC = () => {
     }
 
     setIsImportingVerified(true);
+    setImportProgressText(`Importing 0 of ${passedQuestions.length}...`);
     try {
       const payloadList = passedQuestions.map((q) => ({
         subjectId: selectedSubjectId,
@@ -270,17 +303,28 @@ export const QuestionImportPage: React.FC = () => {
         negativeMarks: q.negativeMarks || 1,
         difficulty: q.difficulty || 'MEDIUM',
         explanation: q.explanation || 'Verified via Gemini AI Auditor.',
+        diagramPath: (q as any).diagramPath || undefined,
+        hasDiagram: (q as any).hasDiagram || false,
       }));
 
-      const res = await api.post('/questions/import-verified', {
-        questions: payloadList,
-      });
+      const IMPORT_CHUNK_SIZE = 50;
+      let totalImported = 0;
 
-      setImportSuccessModal({ count: res.data.count || passedQuestions.length });
+      for (let i = 0; i < payloadList.length; i += IMPORT_CHUNK_SIZE) {
+        const chunk = payloadList.slice(i, i + IMPORT_CHUNK_SIZE);
+        setImportProgressText(`Importing ${Math.min(i + chunk.length, payloadList.length)} of ${payloadList.length}...`);
+        const res = await api.post('/questions/import-verified', {
+          questions: chunk,
+        });
+        totalImported += (res.data.count || chunk.length);
+      }
+
+      setImportSuccessModal({ count: totalImported });
     } catch (err: any) {
       alert(err.response?.data?.error || 'Failed to import verified questions');
     } finally {
       setIsImportingVerified(false);
+      setImportProgressText('');
     }
   };
 
@@ -316,6 +360,10 @@ export const QuestionImportPage: React.FC = () => {
     if (filterTab === 'FLAGGED') return q.verificationStatus === 'flagged';
     return true; // ALL
   });
+
+  const totalPages = Math.max(1, Math.ceil(displayedQuestions.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedQuestions = displayedQuestions.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans">
@@ -355,7 +403,7 @@ export const QuestionImportPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded transition shadow-xs disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
-              <span>Import All Passed ({passedCount})</span>
+              <span>{isImportingVerified ? (importProgressText || 'Importing...') : `Import All Passed (${passedCount})`}</span>
             </button>
           </div>
         )}
@@ -388,26 +436,56 @@ export const QuestionImportPage: React.FC = () => {
             </div>
           </div>
 
-          <div>
-            <textarea
-              rows={6}
-              value={rawJsonInput}
-              onChange={(e) => setRawJsonInput(e.target.value)}
-              placeholder="Paste JSON array or object with questions here, or upload extracted_physics.json..."
-              className="w-full font-mono text-xs p-3 bg-slate-50 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-            />
-          </div>
+          {uploadedFileInfo ? (
+            <div className="flex items-center justify-between p-4 bg-blue-50/70 border border-blue-200 rounded text-xs text-blue-900">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 bg-blue-100 text-blue-700 rounded-lg flex items-center justify-center shrink-0">
+                  <FileJson className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-slate-900">{uploadedFileInfo.name}</div>
+                  <div className="text-[11px] text-blue-700 font-mono mt-0.5">
+                    {uploadedFileInfo.size} • {uploadedFileInfo.count} questions loaded and ready for audit
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setUploadedFileInfo(null);
+                  setQuestions([]);
+                  setCurrentIndex(0);
+                  if (fileInputRef.current) fileInputRef.current.value = '';
+                }}
+                className="text-slate-400 hover:text-rose-600 p-1.5 transition"
+                title="Remove file and clear"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+          ) : (
+            <div>
+              <textarea
+                rows={5}
+                value={rawJsonInput}
+                onChange={(e) => setRawJsonInput(e.target.value)}
+                placeholder="Paste JSON array with questions here, or click 'Upload .json' above..."
+                className="w-full font-mono text-xs p-3 bg-slate-50 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              />
+            </div>
+          )}
 
           <div className="flex items-center justify-between pt-1">
             <span className="text-xs text-slate-500 font-mono">
               {questions.length > 0 ? `${questions.length} questions loaded` : 'No questions loaded'}
             </span>
-            <button
-              onClick={handleLoadFromText}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded transition shadow-xs"
-            >
-              Load Questions
-            </button>
+            {!uploadedFileInfo && (
+              <button
+                onClick={handleLoadFromText}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded transition shadow-xs cursor-pointer"
+              >
+                Load Questions
+              </button>
+            )}
           </div>
         </div>
 
@@ -592,7 +670,10 @@ export const QuestionImportPage: React.FC = () => {
             {/* Filter Tabs */}
             <div className="flex items-center bg-slate-100 p-1 rounded border border-slate-200">
               <button
-                onClick={() => setFilterTab('ALL')}
+                onClick={() => {
+                  setFilterTab('ALL');
+                  setCurrentPage(1);
+                }}
                 className={`px-3 py-1 text-xs font-medium rounded transition ${
                   filterTab === 'ALL' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -600,7 +681,10 @@ export const QuestionImportPage: React.FC = () => {
                 All ({totalCount})
               </button>
               <button
-                onClick={() => setFilterTab('PASSED')}
+                onClick={() => {
+                  setFilterTab('PASSED');
+                  setCurrentPage(1);
+                }}
                 className={`px-3 py-1 text-xs font-medium rounded transition ${
                   filterTab === 'PASSED' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -608,7 +692,10 @@ export const QuestionImportPage: React.FC = () => {
                 Passed ({passedCount})
               </button>
               <button
-                onClick={() => setFilterTab('FLAGGED')}
+                onClick={() => {
+                  setFilterTab('FLAGGED');
+                  setCurrentPage(1);
+                }}
                 className={`px-3 py-1 text-xs font-medium rounded transition ${
                   filterTab === 'FLAGGED' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -625,17 +712,18 @@ export const QuestionImportPage: React.FC = () => {
                 No questions match the current filter.
               </div>
             ) : (
-              displayedQuestions.map((q, idx) => {
+              paginatedQuestions.map((q, idx) => {
+                const globalIdx = (safePage - 1) * pageSize + idx;
                 const qText = q.text || q.questionText || q.latexQuestion || q.question || 'Untitled Question';
                 const opts = q.options || q.latexOptions || [];
                 const qType = q.type || q.questionType || 'SINGLE_CHOICE';
 
                 return (
-                  <div key={idx} className="p-5 hover:bg-slate-50/50 transition space-y-3">
+                  <div key={globalIdx} className="p-5 hover:bg-slate-50/50 transition space-y-3">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex items-center space-x-2">
                         <span className="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
-                          #{idx + 1}
+                          #{globalIdx + 1}
                         </span>
                         <span className="font-mono text-[10px] uppercase bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200">
                           {qType}
@@ -718,6 +806,36 @@ export const QuestionImportPage: React.FC = () => {
               })
             )}
           </div>
+
+          {/* Pagination Navigation Footer */}
+          {displayedQuestions.length > pageSize && (
+            <div className="px-5 py-3 bg-slate-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-mono">
+              <span className="text-slate-600">
+                Showing <span className="font-semibold text-slate-900">{(safePage - 1) * pageSize + 1}</span> to{' '}
+                <span className="font-semibold text-slate-900">{Math.min(safePage * pageSize, displayedQuestions.length)}</span> of{' '}
+                <span className="font-semibold text-slate-900">{displayedQuestions.length}</span> questions
+              </span>
+              <div className="flex items-center space-x-1.5">
+                <button
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage === 1}
+                  className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 font-medium transition cursor-pointer"
+                >
+                  Previous
+                </button>
+                <span className="px-3 py-1.5 text-slate-700 bg-slate-100 rounded border border-slate-200">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage === totalPages}
+                  className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 font-medium transition cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
