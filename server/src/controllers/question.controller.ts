@@ -107,7 +107,8 @@ export class QuestionController {
 
   async aiVerifyBatch(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      const { questions, apiKey } = req.body;
+      const { questions } = req.body;
+      const apiKey = req.body.apiKey || req.body.apiKeyOverride;
       const results = await verifyQuestionBatch(questions, apiKey);
       res.json({ success: true, results });
     } catch (error) {

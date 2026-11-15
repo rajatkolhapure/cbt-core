@@ -251,6 +251,35 @@ describe('AI Question Importer API Integration Tests', () => {
     assert.match(data.results[1].reason, /brace/i);
   });
 
+  test('POST /api/questions/ai-verify-batch accepts apiKeyOverride and passes validation', async () => {
+    const sampleBatch = [
+      {
+        question: 'What is the speed of light in vacuum?',
+        type: 'SINGLE_CHOICE',
+        options: ['$3 \\times 10^8$ m/s', '$3 \\times 10^6$ m/s', '$3 \\times 10^7$ m/s', '$3 \\times 10^5$ m/s'],
+        correctAnswer: 0,
+      },
+    ];
+
+    const res = await fetch(`${baseUrl}/api/questions/ai-verify-batch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        questions: sampleBatch,
+        apiKeyOverride: 'test-override-key-456',
+      }),
+    });
+
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.ok(data.results, 'Response should contain results array');
+    assert.equal(data.results.length, 1);
+    assert.equal(data.results[0].status, 'passed');
+  });
+
   // ─────────────────────────────────────────────────────────────────────────────
   // 4. Import Verified Questions Endpoint Execution
   // ─────────────────────────────────────────────────────────────────────────────

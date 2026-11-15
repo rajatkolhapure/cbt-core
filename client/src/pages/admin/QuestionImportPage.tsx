@@ -71,11 +71,16 @@ export const QuestionImportPage: React.FC = () => {
   // Drag and drop ref
   const fileInputRef = useRef<HTMLInputElement>(null);
   const processingRef = useRef<{ isProcessing: boolean; isPaused: boolean }>({ isProcessing: false, isPaused: false });
+  const questionsRef = useRef<QuestionItem[]>([]);
 
   // Keep ref in sync
   useEffect(() => {
     processingRef.current = { isProcessing, isPaused };
   }, [isProcessing, isPaused]);
+
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
 
   // Load subjects for assigning to imported questions
   useEffect(() => {
@@ -121,8 +126,10 @@ export const QuestionImportPage: React.FC = () => {
           }));
 
           setQuestions(formatted);
+          questionsRef.current = formatted;
           setCurrentIndex(0);
           setCurrentPage(1);
+          processingRef.current = { isProcessing: false, isPaused: false };
           setIsProcessing(false);
           setIsPaused(false);
           setRawJsonInput('');
@@ -189,8 +196,10 @@ export const QuestionImportPage: React.FC = () => {
       }));
 
       setQuestions(formatted);
+      questionsRef.current = formatted;
       setCurrentIndex(0);
       setCurrentPage(1);
+      processingRef.current = { isProcessing: false, isPaused: false };
       setIsProcessing(false);
       setIsPaused(false);
       setUploadedFileInfo(null);
@@ -214,18 +223,26 @@ export const QuestionImportPage: React.FC = () => {
       return;
     }
 
+    let idx = currentIndex;
+    if (idx >= questions.length) {
+      idx = 0;
+      setCurrentIndex(0);
+    }
+
+    // Set processing ref synchronously before loop checks
+    processingRef.current = { isProcessing: true, isPaused: false };
     setIsProcessing(true);
     setIsPaused(false);
 
-    let idx = currentIndex;
-    while (idx < questions.length) {
+    const questionsSnapshot = questionsRef.current.length > 0 ? questionsRef.current : questions;
+
+    while (idx < questionsSnapshot.length) {
       // Check current ref state for pause or cancellation
-      if (!processingRef.current.isProcessing) break;
-      if (processingRef.current.isPaused) {
+      if (!processingRef.current.isProcessing || processingRef.current.isPaused) {
         break;
       }
 
-      const batch = questions.slice(idx, idx + batchSize);
+      const batch = questionsSnapshot.slice(idx, idx + batchSize);
       const payloadQuestions = batch.map((q) => ({
         text: q.text || q.questionText || q.latexQuestion || q.question || '',
         options: q.options || q.latexOptions || [],
@@ -236,8 +253,14 @@ export const QuestionImportPage: React.FC = () => {
       try {
         const res = await api.post('/questions/ai-verify-batch', {
           questions: payloadQuestions,
+          apiKey: apiKeyOverride.trim() || undefined,
           apiKeyOverride: apiKeyOverride.trim() || undefined,
         });
+
+        // If stopped/reset while request was in-flight, exit cleanly
+        if (!processingRef.current.isProcessing && !processingRef.current.isPaused) {
+          break;
+        }
 
         const results = res.data.results || [];
         setQuestions((prev) => {
@@ -256,6 +279,9 @@ export const QuestionImportPage: React.FC = () => {
           return updated;
         });
       } catch (err: any) {
+        if (!processingRef.current.isProcessing && !processingRef.current.isPaused) {
+          break;
+        }
         console.error('Batch verification error:', err);
         // Mark current batch as flagged with error
         setQuestions((prev) => {
@@ -276,22 +302,37 @@ export const QuestionImportPage: React.FC = () => {
       idx += batchSize;
       setCurrentIndex(idx);
 
+      if (!processingRef.current.isProcessing || processingRef.current.isPaused) {
+        break;
+      }
+
       // Brief yield to keep UI responsive
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
 
-    if (idx >= questions.length) {
+    if (idx >= questionsSnapshot.length) {
+      processingRef.current = { isProcessing: false, isPaused: false };
+      setIsProcessing(false);
+      setIsPaused(false);
+    } else if (processingRef.current.isPaused) {
+      processingRef.current = { isProcessing: false, isPaused: true };
+      setIsProcessing(false);
+      setIsPaused(true);
+    } else if (!processingRef.current.isProcessing) {
+      processingRef.current = { isProcessing: false, isPaused: false };
       setIsProcessing(false);
       setIsPaused(false);
     }
   };
 
   const handlePause = () => {
+    processingRef.current = { isProcessing: false, isPaused: true };
     setIsPaused(true);
     setIsProcessing(false);
   };
 
   const handleReset = () => {
+    processingRef.current = { isProcessing: false, isPaused: false };
     setIsProcessing(false);
     setIsPaused(false);
     setCurrentIndex(0);
