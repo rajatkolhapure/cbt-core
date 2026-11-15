@@ -88,6 +88,7 @@ app.use('/api/attempts', apiLimiter, attemptRoutes);
 app.use('/api/integrity', apiLimiter, integrityRoutes);
 
 import { webhookDispatcher, verifyHmacSignature } from './services/webhookDispatcher.service';
+import { ensureUploadDirs, getUploadDirs } from './services/questionImport.service';
 
 app.post('/api/webhooks', apiLimiter, async (req, res) => {
   const secret = process.env.WEBHOOK_SECRET;
@@ -111,11 +112,15 @@ app.post('/api/webhooks', apiLimiter, async (req, res) => {
   }
 });
 
+// Static uploads serving (question diagrams & asset storage)
+ensureUploadDirs();
+app.use('/uploads', express.static(getUploadDirs().uploadsDir));
+
 // Static assets & SPA fallback (serves built React frontend from client/dist)
 const clientDistPath = path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
-  app.get(/^(?!\/api).*/, (_req, res) => {
+  app.get(/^(?!\/(api|uploads)).*/, (_req, res) => {
     res.sendFile(path.join(clientDistPath, 'index.html'));
   });
 }
@@ -127,8 +132,10 @@ app.use(errorHandler);
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0';
 
-app.listen(PORT, HOST, () => {
-  console.log(`Server running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (bound to ${HOST})`);
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, HOST, () => {
+    console.log(`Server running on http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT} (bound to ${HOST})`);
+  });
+}
 
 export default app;
