@@ -125,6 +125,61 @@ export async function copyDiagramAsset(
   return `/uploads/diagrams/${safeFilename}`;
 }
 
+/**
+ * Resolves a diagram source path to an absolute filesystem path.
+ * Checks known question locations and candidate directories.
+ * Returns the absolute path if found, or null.
+ */
+export function resolveDiagramAssetPath(sourcePath: string): string | null {
+  if (!sourcePath || typeof sourcePath !== 'string') {
+    return null;
+  }
+
+  const { diagramsDir, uploadsDir } = ensureUploadDirs();
+
+  if (sourcePath.startsWith('/uploads/diagrams/')) {
+    const existingName = path.basename(sourcePath);
+    const existingFile = path.join(diagramsDir, existingName);
+    if (fs.existsSync(existingFile)) return existingFile;
+  }
+
+  if (sourcePath.startsWith('/uploads/')) {
+    const rel = sourcePath.replace(/^\/uploads\//, '');
+    const existingFile = path.join(uploadsDir, rel);
+    if (fs.existsSync(existingFile)) return existingFile;
+  }
+
+  let resolvedSource = path.resolve(sourcePath);
+  if (fs.existsSync(resolvedSource)) {
+    try {
+      if (fs.statSync(resolvedSource).isFile()) return resolvedSource;
+    } catch {}
+  }
+
+  const candidates = [
+    path.resolve(process.cwd(), sourcePath),
+    path.resolve(process.cwd(), 'server', sourcePath),
+    path.resolve(process.cwd(), 'client', sourcePath),
+    path.resolve('c:/Users/rmk19/OneDrive/Documents/questions', sourcePath),
+    path.resolve('c:/Users/rmk19/OneDrive/Documents/questions/data', sourcePath),
+    path.resolve('c:/Users/rmk19/OneDrive/Documents/questions/downloads', sourcePath),
+    path.resolve(diagramsDir, path.basename(sourcePath)),
+    path.resolve(uploadsDir, path.basename(sourcePath)),
+  ];
+
+  for (const cand of candidates) {
+    if (fs.existsSync(cand)) {
+      try {
+        if (fs.statSync(cand).isFile()) {
+          return cand;
+        }
+      } catch {}
+    }
+  }
+
+  return null;
+}
+
 export interface ImportResult {
   imported: number;
   failed: number;
@@ -161,36 +216,67 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
 
     try {
       // 1. Resolve Subject
-      const rawSubjectName = String(item.subject || item.subjectName || 'General').trim();
-      let subject = subjects.find(
-        (s) =>
-          s.name.toLowerCase() === rawSubjectName.toLowerCase() ||
-          s.code.toLowerCase() === rawSubjectName.toLowerCase()
-      );
+      // Priority:
+      // a) Explicit subject name/code from item (item.subject || item.subjectName)
+      // b) Valid subjectId passed in item
+      // c) Fallback to 'General'
+      let subject: any = null;
+      const rawSubjectName = String(item.subject || item.subjectName || '').trim();
+
+      if (rawSubjectName) {
+        subject = subjects.find(
+          (s) =>
+            s.name.toLowerCase() === rawSubjectName.toLowerCase() ||
+            s.code.toLowerCase() === rawSubjectName.toLowerCase()
+        );
+
+        if (!subject) {
+          // Auto-create subject with unique 4-character code
+          const baseCode = (
+            rawSubjectName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4) || 'SUBJ'
+          ).toUpperCase();
+          let code = baseCode;
+          let counter = 1;
+          while (subjects.some((s) => s.code === code)) {
+            code = `${baseCode.slice(0, 3)}${counter++}`;
+          }
+
+          subject = await prisma.subject.create({
+            data: {
+              name: rawSubjectName,
+              code,
+              order: subjects.length + 1,
+            },
+            include: { chapters: true },
+          });
+          subjects.push(subject);
+        }
+      } else if (item.subjectId) {
+        subject = subjects.find((s) => s.id === item.subjectId);
+      }
 
       if (!subject) {
-        // Auto-create subject with unique 4-character code
-        const baseCode = (
-          rawSubjectName.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4) || 'SUBJ'
-        ).toUpperCase();
-        let code = baseCode;
-        let counter = 1;
-        while (subjects.some((s) => s.code === code)) {
-          code = `${baseCode.slice(0, 3)}${counter++}`;
+        // Fallback to 'General'
+        subject = subjects.find(
+          (s) => s.name.toLowerCase() === 'general' || s.code.toLowerCase() === 'gene'
+        );
+        if (!subject) {
+          subject = await prisma.subject.create({
+            data: {
+              name: 'General',
+              code: 'GENE',
+              order: subjects.length + 1,
+            },
+            include: { chapters: true },
+          });
+          subjects.push(subject);
         }
-
-        subject = await prisma.subject.create({
-          data: {
-            name: rawSubjectName,
-            code,
-            order: subjects.length + 1,
-          },
-          include: { chapters: true },
-        });
-        subjects.push(subject);
       }
 
       // 2. Resolve Chapter
+      // Priority:
+      // a) Explicit chapter / topic name (item.chapter || item.topic || item.chapterName) within resolved subject
+      // b) Valid chapterId passed in item if it belongs to this subject or is valid
       const rawChapterName = String(
         item.chapter || item.topic || item.chapterName || ''
       ).trim();
@@ -198,7 +284,7 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
 
       if (rawChapterName) {
         let chapter = subject.chapters.find(
-          (c) => c.name.toLowerCase() === rawChapterName.toLowerCase()
+          (c: any) => c.name.toLowerCase() === rawChapterName.toLowerCase()
         );
 
         if (!chapter) {
@@ -212,7 +298,15 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
         }
         chapterId = chapter.id;
       } else if (item.chapterId) {
-        chapterId = item.chapterId;
+        const matchingChapter = subject.chapters.find((c: any) => c.id === item.chapterId);
+        if (matchingChapter) {
+          chapterId = matchingChapter.id;
+        } else {
+          const existingCh = await prisma.chapter.findUnique({ where: { id: item.chapterId } });
+          if (existingCh) {
+            chapterId = existingCh.id;
+          }
+        }
       }
 
       // 3. Question Type Normalization
@@ -352,6 +446,37 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
       if (item.targetExam && !tags.includes(item.targetExam)) tags.push(item.targetExam);
       if (item.subTopic && !tags.includes(item.subTopic)) tags.push(item.subTopic);
       if (item.paperTitle && !tags.includes(item.paperTitle)) tags.push(item.paperTitle);
+      if (item.verificationModel && !tags.includes(`ai:${item.verificationModel}`)) {
+        tags.push(`ai:${item.verificationModel}`);
+      }
+      if (item.verificationStatus === 'passed' && !tags.includes('ai-verified')) {
+        tags.push('ai-verified');
+      }
+
+      // 9. Explanation / Solution Extraction
+      let explanation: string | null =
+        item.explanation ??
+        item.solution ??
+        item.detailedSolution ??
+        item.answerExplanation ??
+        item.solutionText ??
+        item.sol ??
+        null;
+
+      if (typeof explanation === 'string') {
+        const trimmed = explanation.trim();
+        if (
+          trimmed === 'Verified via Gemini AI Auditor.' ||
+          trimmed === 'Verified via Gemini AI Auditor' ||
+          trimmed.toLowerCase() === 'verified via gemini ai auditor.'
+        ) {
+          explanation = null;
+        } else {
+          explanation = trimmed || null;
+        }
+      } else {
+        explanation = null;
+      }
 
       const marks = typeof item.marks === 'number' ? item.marks : 4;
       const negativeMarks = typeof item.negativeMarks === 'number' ? item.negativeMarks : 1;
@@ -361,7 +486,7 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
         ? (String(item.difficulty).toUpperCase() as 'EASY' | 'MEDIUM' | 'HARD')
         : 'MEDIUM';
 
-      // 9. Create Question Record in Database
+      // 10. Create Question Record in Database
       const createdQuestion = await prisma.question.create({
         data: {
           type: type as any,
@@ -371,7 +496,7 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
           marks,
           negativeMarks,
           difficulty: difficulty as any,
-          explanation: item.explanation || null,
+          explanation,
           imageUrl,
           tags,
           subjectId: subject.id,

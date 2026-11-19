@@ -16,6 +16,9 @@ import {
 
 const router = Router();
 
+// Publicly readable diagram preview endpoint for <img> tags (must be before requireAuth)
+router.get('/diagram-asset', (req, res, next) => questionController.getDiagramAsset(req, res, next));
+
 // All question routes require authentication
 router.use(requireAuth);
 

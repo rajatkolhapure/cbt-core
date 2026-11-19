@@ -1,7 +1,8 @@
-import { Response, NextFunction } from 'express';
+import path from 'path';
+import { Request, Response, NextFunction } from 'express';
 import { questionService } from '../services/question.service';
 import { verifyQuestionBatch } from '../services/aiVerification.service';
-import { importVerifiedQuestions } from '../services/questionImport.service';
+import { importVerifiedQuestions, resolveDiagramAssetPath } from '../services/questionImport.service';
 import type { AuthRequest } from '../middleware/auth.middleware';
 
 export class QuestionController {
@@ -105,12 +106,56 @@ export class QuestionController {
     }
   }
 
+  async getDiagramAsset(req: Request, res: Response, next: NextFunction) {
+    try {
+      const sourcePath = req.query.path as string;
+      if (!sourcePath) {
+        return res.status(400).json({ error: 'Missing path query parameter' });
+      }
+
+      const resolved = resolveDiagramAssetPath(sourcePath);
+      if (!resolved) {
+        return res.status(404).json({ error: 'Diagram asset not found' });
+      }
+
+      const ext = path.extname(resolved).toLowerCase();
+      const mimeTypes: Record<string, string> = {
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.gif': 'image/gif',
+        '.svg': 'image/svg+xml',
+        '.webp': 'image/webp',
+        '.bmp': 'image/bmp',
+      };
+
+      const contentType = mimeTypes[ext];
+      if (!contentType) {
+        return res.status(403).json({ error: 'Forbidden file type' });
+      }
+
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.sendFile(resolved);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async aiVerifyBatch(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const { questions } = req.body;
       const apiKey = req.body.apiKey || req.body.apiKeyOverride;
       const results = await verifyQuestionBatch(questions, apiKey);
-      res.json({ success: true, results });
+      const quotaExceeded = results.some(
+        (r) =>
+          r.quotaExceeded ||
+          (r.reason &&
+            (r.reason.includes('quota exceeded') ||
+              r.reason.includes('RESOURCE_EXHAUSTED') ||
+              r.reason.includes('429')))
+      );
+      res.json({ success: true, results, quotaExceeded });
     } catch (error) {
       next(error);
     }

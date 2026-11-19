@@ -6,11 +6,11 @@
  */
 
 export const MODEL_WATERFALL: readonly string[] = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
   'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
 ];
 
 export const SYSTEM_INSTRUCTION =
@@ -23,6 +23,7 @@ export interface VerificationResult {
   status: 'passed' | 'flagged';
   reason: string | null;
   modelUsed: string;
+  quotaExceeded?: boolean;
 }
 
 export interface VerificationOptions {
@@ -157,18 +158,21 @@ export async function verifyWithWaterfall(
   question: any,
   apiKey: string,
   options?: VerificationOptions
-): Promise<{ status: 'passed' | 'flagged'; reason: string | null; modelUsed: string }> {
+): Promise<{ status: 'passed' | 'flagged'; reason: string | null; modelUsed: string; quotaExceeded?: boolean }> {
   const models = options?.models || MODEL_WATERFALL;
   const fetchFn = options?.fetchFn || globalThis.fetch;
   const systemInstruction = options?.systemInstruction || SYSTEM_INSTRUCTION;
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
       const res = await fetchFn(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [
             {
@@ -186,6 +190,7 @@ export async function verifyWithWaterfall(
           },
         }),
       });
+      clearTimeout(timeoutId);
 
       if (res.status === 429 || res.status === 503) {
         // Quota exceeded or service unavailable: waterfall to next model
@@ -220,7 +225,8 @@ export async function verifyWithWaterfall(
         modelUsed: model,
       };
     } catch {
-      // Network or parsing error on this model, waterfall to next
+      clearTimeout(timeoutId);
+      // Network, timeout, or parsing error on this model, waterfall to next
       continue;
     }
   }
@@ -229,11 +235,12 @@ export async function verifyWithWaterfall(
     status: 'flagged',
     reason: 'All AI models exhausted or unavailable: quota exceeded (429)',
     modelUsed: 'none',
+    quotaExceeded: true,
   };
 }
 
 /**
- * Verifies a batch of questions.
+ * Verifies a batch of questions concurrently.
  * Applies fast deterministic pre-checks, then waterfalls through Gemini models.
  */
 export async function verifyQuestionBatch(
@@ -245,44 +252,42 @@ export async function verifyQuestionBatch(
     return [];
   }
 
-  const results: VerificationResult[] = [];
+  const resolvedApiKey = apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 
-  for (let i = 0; i < questions.length; i++) {
-    const q = questions[i];
+  return Promise.all(
+    questions.map(async (q, i) => {
+      // 1. Fast deterministic check
+      const deterministicIssue = validateQuestionDeterministic(q);
+      if (deterministicIssue) {
+        return {
+          questionIndex: i,
+          status: 'flagged' as const,
+          reason: deterministicIssue,
+          modelUsed: 'deterministic',
+          quotaExceeded: false,
+        };
+      }
 
-    // 1. Fast deterministic check
-    const deterministicIssue = validateQuestionDeterministic(q);
-    if (deterministicIssue) {
-      results.push({
+      // 2. Resolve API key
+      if (!resolvedApiKey) {
+        return {
+          questionIndex: i,
+          status: 'flagged' as const,
+          reason: 'Gemini API key is required for AI verification',
+          modelUsed: 'none',
+          quotaExceeded: false,
+        };
+      }
+
+      // 3. AI Verification with Waterfall
+      const aiResult = await verifyWithWaterfall(q, resolvedApiKey, options);
+      return {
         questionIndex: i,
-        status: 'flagged',
-        reason: deterministicIssue,
-        modelUsed: 'deterministic',
-      });
-      continue;
-    }
-
-    // 2. Resolve API key
-    const resolvedApiKey = apiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-    if (!resolvedApiKey) {
-      results.push({
-        questionIndex: i,
-        status: 'flagged',
-        reason: 'Gemini API key is required for AI verification',
-        modelUsed: 'none',
-      });
-      continue;
-    }
-
-    // 3. AI Verification with Waterfall
-    const aiResult = await verifyWithWaterfall(q, resolvedApiKey, options);
-    results.push({
-      questionIndex: i,
-      status: aiResult.status,
-      reason: aiResult.reason,
-      modelUsed: aiResult.modelUsed,
-    });
-  }
-
-  return results;
+        status: aiResult.status,
+        reason: aiResult.reason,
+        modelUsed: aiResult.modelUsed,
+        quotaExceeded: (aiResult as any).quotaExceeded || false,
+      };
+    })
+  );
 }
