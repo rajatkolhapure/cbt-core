@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { User, X } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import type { Question, Answer } from '../../types';
-import { X } from 'lucide-react';
 
 export type QuestionStatus =
   | 'NOT_VISITED'
@@ -8,6 +9,8 @@ export type QuestionStatus =
   | 'ANSWERED'
   | 'MARKED_FOR_REVIEW'
   | 'ANSWERED_AND_MARKED';
+
+type FilterMode = 'ALL' | 'ANSWERED' | 'NOT_ANSWERED' | 'MARKED' | 'NOT_VISITED';
 
 interface QuestionPaletteProps {
   questions: Array<{ id: string; order: number; question: Question }>;
@@ -23,8 +26,12 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
   currentQuestionIndex,
   answers,
   onSelectQuestion,
+  sectionName,
   onCloseMobile,
 }) => {
+  const { user } = useAuth();
+  const [filterMode, setFilterMode] = useState<FilterMode>('ALL');
+
   const getStatus = (questionId: string, index: number): QuestionStatus => {
     const ans = answers.get(questionId);
 
@@ -56,6 +63,18 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
     } as Record<QuestionStatus, number>
   );
 
+  const totalAttempted = summaryCounts.ANSWERED + summaryCounts.ANSWERED_AND_MARKED;
+  const progressPct = questions.length > 0 ? Math.round((totalAttempted / questions.length) * 100) : 0;
+
+  const matchesFilter = (status: QuestionStatus): boolean => {
+    if (filterMode === 'ALL') return true;
+    if (filterMode === 'ANSWERED') return status === 'ANSWERED' || status === 'ANSWERED_AND_MARKED';
+    if (filterMode === 'NOT_ANSWERED') return status === 'NOT_ANSWERED';
+    if (filterMode === 'MARKED') return status === 'MARKED_FOR_REVIEW' || status === 'ANSWERED_AND_MARKED';
+    if (filterMode === 'NOT_VISITED') return status === 'NOT_VISITED';
+    return true;
+  };
+
   const handleItemClick = (idx: number) => {
     onSelectQuestion(idx);
     if (onCloseMobile) {
@@ -63,84 +82,152 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
     }
   };
 
-  return (
-    <aside className="w-full lg:w-88 bg-[#F4EFEA] border-l border-[#1C1D21] flex flex-col shrink-0 select-none overflow-y-auto font-sans h-full max-h-full">
-      {/* Legend Header & Status Grid */}
-      <div className="p-3.5 border-b border-[#1C1D21] bg-white space-y-3">
-        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#1C1D21] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span>QUESTION PALETTE</span>
-            <span className="font-mono text-[#1C1D21] bg-[#F4EFEA] px-2 py-0.5 border border-[#1C1D21] text-[10px] shadow-xs">
-              TOTAL: {questions.length}
-            </span>
-          </div>
+  const filterButtons: Array<{ id: FilterMode; label: string; count: number }> = [
+    { id: 'ALL', label: 'All', count: questions.length },
+    { id: 'ANSWERED', label: 'Answered', count: totalAttempted },
+    { id: 'NOT_ANSWERED', label: 'Unanswered', count: summaryCounts.NOT_ANSWERED },
+    {
+      id: 'MARKED',
+      label: 'Marked',
+      count: summaryCounts.MARKED_FOR_REVIEW + summaryCounts.ANSWERED_AND_MARKED,
+    },
+    { id: 'NOT_VISITED', label: 'Unvisited', count: summaryCounts.NOT_VISITED },
+  ];
 
-          {onCloseMobile && (
-            <button
-              onClick={onCloseMobile}
-              className="lg:hidden p-1 text-[#1C1D21] hover:bg-[#F4EFEA] border border-[#1C1D21] btn-tactile"
-              title="Close Palette"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+  return (
+    <aside
+      aria-label="Question palette and candidate status"
+      className="exam-scroll-pane flex h-full w-full shrink-0 flex-col overflow-y-auto border-l border-[#DCD6CD] bg-[#FBF9F5] font-sans select-none lg:w-84"
+    >
+      {/* Candidate Info Bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#DCD6CD] bg-white px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] text-[#1A2B4C]">
+            <User className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-[#1C1D21]">
+              {user?.name || 'Candidate'}
+            </p>
+            <p className="truncate font-mono text-[10px] text-[#575A65]">
+              {user?.email || 'Active Session'}
+            </p>
+          </div>
         </div>
 
-        {/* Status Stamp Summary */}
-        <div className="grid grid-cols-2 gap-2 text-xs font-mono text-[#1C1D21]">
-          {/* Answered */}
-          <div className="flex items-center gap-2 p-1.5 bg-[#EBF5F0] border border-[#236B47]">
-            <span className="w-5 h-5 bg-[#236B47] text-[#FBF9F5] font-bold font-mono text-[11px] flex items-center justify-center shrink-0">
+        {onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close question palette"
+            className="rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] p-1.5 text-[#1C1D21] hover:border-[#1C1D21] lg:hidden cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Section Progress & Status Legend */}
+      <div className="space-y-3 border-b border-[#DCD6CD] bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-wider text-[#1C1D21]">
+            {sectionName}
+          </span>
+          <span className="shrink-0 font-mono text-[11px] text-[#575A65] tabular-nums">
+            {totalAttempted}/{questions.length} ({progressPct}%)
+          </span>
+        </div>
+
+        {/* Thin Section Progress Bar */}
+        <div className="h-1.5 w-full overflow-hidden rounded-sm bg-[#EAE3D9]">
+          <div
+            className="h-full bg-[#236B47] transition-all duration-150"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* 5-Status Summary Legend */}
+        <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+          <div className="flex items-center gap-2 rounded-sm border border-[#236B47]/30 bg-[#EBF5F0] px-2 py-1">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-[#236B47] text-[10px] font-bold text-white tabular-nums">
               {summaryCounts.ANSWERED}
             </span>
-            <span className="truncate text-[11px] font-bold text-[#236B47]">ANSWERED</span>
+            <span className="truncate text-[#236B47]">Answered</span>
           </div>
 
-          {/* Not Answered */}
-          <div className="flex items-center gap-2 p-1.5 bg-[#FDF0F0] border border-[#A83232]">
-            <span className="w-5 h-5 bg-[#A83232] text-[#FBF9F5] font-bold font-mono text-[11px] flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2 rounded-sm border border-[#A83232]/30 bg-[#FDF0F0] px-2 py-1">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-[#A83232] text-[10px] font-bold text-white tabular-nums">
               {summaryCounts.NOT_ANSWERED}
             </span>
-            <span className="truncate text-[11px] font-bold text-[#A83232]">UNANSWERED</span>
+            <span className="truncate text-[#A83232]">Unanswered</span>
           </div>
 
-          {/* Marked for Review */}
-          <div className="flex items-center gap-2 p-1.5 bg-[#FEF8ED] border border-[#C88A2D]">
-            <span className="w-5 h-5 bg-[#C88A2D] text-[#1C1D21] font-bold font-mono text-[11px] flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2 rounded-sm border border-[#C88A2D]/40 bg-[#FEF8ED] px-2 py-1">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-[#C88A2D] text-[10px] font-bold text-[#1C1D21] tabular-nums">
               {summaryCounts.MARKED_FOR_REVIEW}
             </span>
-            <span className="truncate text-[11px] font-bold text-[#C88A2D]">REVIEW</span>
+            <span className="truncate text-[#92621A]">Marked</span>
           </div>
 
-          {/* Not Visited */}
-          <div className="flex items-center gap-2 p-1.5 bg-[#FBF9F5] border border-[#1C1D21]/30">
-            <span className="w-5 h-5 bg-white text-[#575A65] font-bold font-mono text-[11px] border border-[#1C1D21]/40 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-2 rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] px-2 py-1">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-[#DCD6CD] bg-white text-[10px] font-bold text-[#575A65] tabular-nums">
               {summaryCounts.NOT_VISITED}
             </span>
-            <span className="truncate text-[11px] font-bold text-[#575A65]">UNVISITED</span>
+            <span className="truncate text-[#575A65]">Unvisited</span>
+          </div>
+
+          <div className="col-span-2 flex items-center gap-2 rounded-sm border border-[#C88A2D]/50 bg-[#F4EFEA] px-2 py-1">
+            <span className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-[#C88A2D] bg-[#236B47] text-[10px] font-bold text-white tabular-nums">
+              {summaryCounts.ANSWERED_AND_MARKED}
+            </span>
+            <span className="truncate text-[#1C1D21]">Answered &amp; Marked</span>
           </div>
         </div>
       </div>
 
-      {/* Palette Matrix Grid */}
-      <div className="p-3.5 flex-1 overflow-y-auto">
-        <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2">
+      {/* Filter Pills */}
+      <div className="flex flex-wrap gap-1 border-b border-[#DCD6CD] bg-[#F4EFEA] px-4 py-2.5">
+        {filterButtons.map((btn) => {
+          const isActive = filterMode === btn.id;
+          return (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() => setFilterMode(btn.id)}
+              aria-pressed={isActive}
+              className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? 'border-[#1A2B4C] bg-[#1A2B4C] text-[#FBF9F5]'
+                  : 'border-[#DCD6CD] bg-white text-[#575A65] hover:border-[#1C1D21] hover:text-[#1C1D21]'
+              }`}
+            >
+              {btn.label} ({btn.count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Palette Grid */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 lg:grid-cols-5">
           {questions.map((q, idx) => {
             const status = getStatus(q.question.id, idx);
+            if (!matchesFilter(status)) return null;
+
             const isCurrent = idx === currentQuestionIndex;
 
-            let colorClasses = 'bg-white border-[#1C1D21]/40 text-[#1C1D21] hover:border-[#1C1D21] hover:bg-[#F4EFEA]';
+            let colorClasses =
+              'border-[#DCD6CD] bg-white text-[#575A65] hover:border-[#1C1D21] hover:text-[#1C1D21]';
 
             if (status === 'ANSWERED') {
-              colorClasses = 'bg-[#236B47] hover:bg-[#1C5638] border-[#1C1D21] text-white font-bold';
+              colorClasses = 'border-[#236B47] bg-[#236B47] text-white font-semibold';
             } else if (status === 'ANSWERED_AND_MARKED') {
-              colorClasses = 'bg-[#236B47] hover:bg-[#1C5638] border-2 border-[#C88A2D] hover:border-[#B37923] text-white font-bold';
+              colorClasses =
+                'border-2 border-[#C88A2D] bg-[#236B47] text-white font-semibold';
             } else if (status === 'MARKED_FOR_REVIEW') {
-              colorClasses = 'bg-[#C88A2D] hover:bg-[#B37923] border-[#1C1D21] text-[#1C1D21] font-bold';
+              colorClasses = 'border-[#C88A2D] bg-[#C88A2D] text-[#1C1D21] font-semibold';
             } else if (status === 'NOT_ANSWERED') {
-              colorClasses = 'bg-[#A83232] hover:bg-[#8F2929] border-[#1C1D21] text-white font-bold';
-            } else if (status === 'NOT_VISITED') {
-              colorClasses = 'bg-[#FFFFFF] border border-[#1C1D21]/30 text-[#575A65] hover:bg-[#F4EFEA] hover:text-[#1C1D21] hover:border-[#1C1D21]';
+              colorClasses = 'border-[#A83232] bg-[#A83232] text-white font-semibold';
             }
 
             return (
@@ -148,12 +235,11 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
                 key={q.id || idx}
                 type="button"
                 onClick={() => handleItemClick(idx)}
-                className={`h-9 border font-mono text-xs flex items-center justify-center btn-tactile relative ${colorClasses} ${
-                  isCurrent
-                    ? 'ring-2 ring-[#1A2B4C] ring-offset-1 font-black shadow-tactile'
-                    : ''
+                aria-current={isCurrent ? 'step' : undefined}
+                aria-label={`Question ${idx + 1}, ${status.replace(/_/g, ' ').toLowerCase()}`}
+                className={`relative flex h-9 items-center justify-center rounded-sm border font-mono text-xs tabular-nums transition-colors cursor-pointer ${colorClasses} ${
+                  isCurrent ? 'ring-2 ring-[#1A2B4C] ring-offset-1 ring-offset-[#FBF9F5]' : ''
                 }`}
-                title={`Question ${idx + 1} (${status})`}
               >
                 {idx + 1}
               </button>
