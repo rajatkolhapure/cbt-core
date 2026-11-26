@@ -45,9 +45,12 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
       return res.status(404).json({ error: 'Student record not found' });
     }
 
-    // 2. Query Neon Database for exact assigned tests
+    // 2. Query Neon Database for exact assigned tests (exclude completed)
     const assignments = await prisma.examAssignment.findMany({
-      where: { userId },
+      where: {
+        userId,
+        status: { not: AssignmentStatus.completed },
+      },
       include: {
         exam: {
           select: {
@@ -71,8 +74,8 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
       orderBy: { assignedAt: 'desc' },
     });
 
-    // Count assigned exams
-    const realAssignedCount = assignments.length;
+    // Count assigned exams (exclude completed)
+    const realAssignedCount = assignments.filter((a) => a.status !== AssignmentStatus.completed).length;
 
     // 3. Query Neon Database for exact submitted/evaluated attempts
     const attempts = await prisma.attempt.findMany({
@@ -145,19 +148,21 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
       0
     );
 
-    // Detailed assigned tests format for the UI docket
-    const assignedTestsList = assignments.map(({ exam }) => {
-      const qCount = exam.sections.reduce((acc, s) => acc + s.questionCount, 0);
-      return {
-        id: exam.id,
-        name: exam.title,
-        track: exam.sections[0]?.name ? `${exam.sections[0].name} Track` : 'Standard Academic Track',
-        duration: `${exam.duration}M`,
-        questionsCount: qCount || 25,
-        format: exam.examEnvironment === 'FULLSCREEN_BROWSER' ? 'CBT-STRICT' : 'STANDARD',
-        formula: 'Calculus & Kinetics Verification: $\\nabla \\cdot \\vec{E} = \\frac{\\rho}{\\varepsilon_0}$',
-      };
-    });
+    // Detailed assigned tests format for the UI docket (exclude completed)
+    const assignedTestsList = assignments
+      .filter((a) => a.status !== AssignmentStatus.completed)
+      .map(({ exam }) => {
+        const qCount = exam.sections.reduce((acc, s) => acc + s.questionCount, 0);
+        return {
+          id: exam.id,
+          name: exam.title,
+          track: exam.sections[0]?.name ? `${exam.sections[0].name} Track` : 'Standard Academic Track',
+          duration: `${exam.duration}M`,
+          questionsCount: qCount || 25,
+          format: exam.examEnvironment === 'FULLSCREEN_BROWSER' ? 'CBT-STRICT' : 'STANDARD',
+          formula: 'Calculus & Kinetics Verification: $\\nabla \\cdot \\vec{E} = \\frac{\\rho}{\\varepsilon_0}$',
+        };
+      });
 
     return res.json({
       success: true,

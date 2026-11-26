@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calculator, Clock, FileText, HelpCircle, LayoutGrid } from 'lucide-react';
+import { Clock, FileText, HelpCircle, LayoutGrid } from 'lucide-react';
 
 interface ExamHeaderProps {
   examTitle: string;
@@ -11,7 +11,6 @@ interface ExamHeaderProps {
   maxStrikes?: number;
   fontSize: 'small' | 'normal' | 'large';
   onChangeFontSize: (size: 'small' | 'normal' | 'large') => void;
-  onOpenCalculator: () => void;
   onOpenQuestionPaper: () => void;
   onOpenInstructions: () => void;
   onToggleMobilePalette?: () => void;
@@ -24,7 +23,6 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
   isCriticalTime,
   fontSize,
   onChangeFontSize,
-  onOpenCalculator,
   onOpenQuestionPaper,
   onOpenInstructions,
   onToggleMobilePalette,
@@ -78,16 +76,6 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
             <span>Palette</span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={onOpenCalculator}
-          className="inline-flex items-center gap-1.5 rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] px-2.5 py-1.5 font-mono text-xs text-[#FBF9F5] hover:border-[#C88A2D] cursor-pointer"
-          aria-label="Open scientific calculator"
-        >
-          <Calculator className="h-3.5 w-3.5 text-[#C88A2D]" aria-hidden="true" />
-          <span className="hidden md:inline">Calculator</span>
-        </button>
 
         <button
           type="button"

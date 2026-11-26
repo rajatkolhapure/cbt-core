@@ -18,7 +18,6 @@ import IntegrityWarningModal from '../../components/exam/IntegrityWarningModal';
 import ConnectionStatus from '../../components/exam/ConnectionStatus';
 import QuestionPaperModal from '../../components/exam/QuestionPaperModal';
 import InstructionsModal from '../../components/exam/InstructionsModal';
-import CalculatorModal from '../../components/exam/CalculatorModal';
 
 export const ExamPage: React.FC = () => {
   const { examId } = useParams<{ examId: string }>();
@@ -51,7 +50,6 @@ export const ExamPage: React.FC = () => {
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isQuestionPaperOpen, setIsQuestionPaperOpen] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
-  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isMobilePaletteOpen, setIsMobilePaletteOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -70,11 +68,13 @@ export const ExamPage: React.FC = () => {
     setIsSubmitting(true);
     try {
       await api.post(`/attempts/${attemptId}/submit`, { isAutoSubmit: true });
+      // Mark assignment as completed so it disappears from Assigned Tests tab
+      if (examId) await api.post('/tests/complete', { examId }).catch(() => {});
       navigate(`/student/results/${attemptId}`, { replace: true });
     } catch {
       navigate('/student/dashboard', { replace: true });
     }
-  }, [attemptId, isSubmitting, navigate]);
+  }, [attemptId, examId, isSubmitting, navigate]);
 
   const { formattedTime, isLowTime, isCriticalTime } = useExamTimer({
     initialRemainingSeconds: 3600,
@@ -91,12 +91,14 @@ export const ExamPage: React.FC = () => {
         await api.post(`/attempts/${attemptId}/submit`, {
           isAutoSubmit: true,
         });
+        // Mark assignment as completed so it disappears from Assigned Tests tab
+        if (examId) await api.post('/tests/complete', { examId }).catch(() => {});
         navigate(`/student/results/${attemptId}`, { replace: true });
       } catch {
         navigate('/student/dashboard', { replace: true });
       }
     },
-    [attemptId, isSubmitting, navigate]
+    [attemptId, examId, isSubmitting, navigate]
   );
 
   const {
@@ -423,6 +425,8 @@ export const ExamPage: React.FC = () => {
     try {
       await saveCurrentResponse();
       await api.post(`/attempts/${attemptId}/submit`, { isAutoSubmit: false });
+      // Mark assignment as completed so it disappears from Assigned Tests tab
+      if (examId) await api.post('/tests/complete', { examId }).catch(() => {});
       navigate(`/student/results/${attemptId}`, { replace: true });
     } catch (err: any) {
       alert(err.response?.data?.error || 'Failed to submit examination.');
@@ -437,7 +441,6 @@ export const ExamPage: React.FC = () => {
         isSubmitModalOpen ||
         isQuestionPaperOpen ||
         isInstructionsOpen ||
-        isCalculatorOpen ||
         isLocked ||
         document.activeElement?.tagName === 'INPUT'
       ) {
@@ -469,7 +472,6 @@ export const ExamPage: React.FC = () => {
     isSubmitModalOpen,
     isQuestionPaperOpen,
     isInstructionsOpen,
-    isCalculatorOpen,
     isLocked,
     isMobilePaletteOpen,
     currentQuestion,
@@ -554,7 +556,6 @@ export const ExamPage: React.FC = () => {
         maxStrikes={maxStrikes}
         fontSize={fontSize}
         onChangeFontSize={setFontSize}
-        onOpenCalculator={() => setIsCalculatorOpen(true)}
         onOpenQuestionPaper={() => setIsQuestionPaperOpen(true)}
         onOpenInstructions={() => setIsInstructionsOpen(true)}
         onToggleMobilePalette={() => setIsMobilePaletteOpen((prev) => !prev)}
@@ -681,11 +682,6 @@ export const ExamPage: React.FC = () => {
       <InstructionsModal
         isOpen={isInstructionsOpen}
         onClose={() => setIsInstructionsOpen(false)}
-      />
-
-      <CalculatorModal
-        isOpen={isCalculatorOpen}
-        onClose={() => setIsCalculatorOpen(false)}
       />
 
       <IntegrityWarningModal

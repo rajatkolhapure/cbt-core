@@ -190,21 +190,12 @@ export const StudentDashboard: React.FC = () => {
       if (Array.isArray(data.assignedTests) && data.assignedTests.length > 0) {
         setAssignedTests(data.assignedTests);
       } else {
-        const examsRes = await api.get('/exams').catch(() => ({ data: { exams: [] } }));
-        const incomingExams = examsRes.data.exams || [];
-        if (incomingExams.length > 0) {
-          setAssignedTests(
-            incomingExams.map((ex: any) => ({
-              id: ex.id,
-              name: ex.title,
-              track: ex.sections?.[0]?.name ? `${ex.sections[0].name} Track` : 'Academic Track',
-              duration: `${ex.duration}M`,
-              questionsCount: ex.sections?.reduce((sum: number, s: any) => sum + (s.questionCount || 0), 0) || 25,
-              format: ex.examEnvironment === 'FULLSCREEN_BROWSER' ? 'CBT-STRICT' : 'STANDARD',
-              formula: 'Physics & Kinetics: $\\int_0^T \\vec{F}(t)\\,dt = \\Delta\\vec{p}$',
-              bookmarked: false,
-            }))
-          );
+        // Fall back to dedicated assigned endpoint which filters out completed tests
+        try {
+          const assignedRes = await api.get('/tests/assigned');
+          setAssignedTests(assignedRes.data.assignedTests || []);
+        } catch {
+          setAssignedTests([]);
         }
       }
     } catch (err: any) {
