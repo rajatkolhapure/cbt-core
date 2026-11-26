@@ -18,6 +18,7 @@ import IntegrityWarningModal from '../../components/exam/IntegrityWarningModal';
 import ConnectionStatus from '../../components/exam/ConnectionStatus';
 import QuestionPaperModal from '../../components/exam/QuestionPaperModal';
 import InstructionsModal from '../../components/exam/InstructionsModal';
+import CalculatorModal from '../../components/exam/CalculatorModal';
 
 export const ExamPage: React.FC = () => {
   const { examId } = useParams<{ examId: string }>();
@@ -32,7 +33,6 @@ export const ExamPage: React.FC = () => {
   const [examTitle, setExamTitle] = useState<string>('');
   const [sections, setSections] = useState<ExamSection[]>([]);
   const [serverEndTime, setServerEndTime] = useState<string | null>(null);
-  const [allowSectionJump, setAllowSectionJump] = useState(true);
 
   // Navigation state within test
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
@@ -40,19 +40,24 @@ export const ExamPage: React.FC = () => {
 
   // Utilities state
   const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
+  const [liveQuestionSeconds, setLiveQuestionSeconds] = useState(0);
 
   // Answers Map: questionId -> Answer state
   const [answersMap, setAnswersMap] = useState<Map<string, Answer | any>>(new Map());
+  const answersMapRef = useRef(answersMap);
+  answersMapRef.current = answersMap;
 
   // Modal states
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [isQuestionPaperOpen, setIsQuestionPaperOpen] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isMobilePaletteOpen, setIsMobilePaletteOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Track time spent per question
+  // Track time spent per question & numerical debounce
   const questionStartTime = useRef<number>(Date.now());
+  const numericalDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 1. Network & Offline sync hook
   const { isOnline, isSyncing, pendingSyncCount, queueAnswer } = useNetworkStatus({
@@ -67,7 +72,7 @@ export const ExamPage: React.FC = () => {
       await api.post(`/attempts/${attemptId}/submit`, { isAutoSubmit: true });
       navigate(`/student/results/${attemptId}`, { replace: true });
     } catch {
-      navigate(`/student/dashboard`, { replace: true });
+      navigate('/student/dashboard', { replace: true });
     }
   }, [attemptId, isSubmitting, navigate]);
 
@@ -88,7 +93,7 @@ export const ExamPage: React.FC = () => {
         });
         navigate(`/student/results/${attemptId}`, { replace: true });
       } catch {
-        navigate(`/student/dashboard`, { replace: true });
+        navigate('/student/dashboard', { replace: true });
       }
     },
     [attemptId, isSubmitting, navigate]
@@ -105,9 +110,9 @@ export const ExamPage: React.FC = () => {
     exitSecondsRemaining,
   } = useExamIntegrity({
     attemptId: attemptId || undefined,
-    isEnabled: true, // Active across all tests
+    isEnabled: true,
     maxStrikes: 3,
-    absentTimeoutSeconds: 300, // 5-minute auto-submit on window exit
+    absentTimeoutSeconds: 300,
     onAutoSubmit: handleAutoSubmitIntegrity,
   });
 
@@ -129,9 +134,7 @@ export const ExamPage: React.FC = () => {
         setExamTitle(exam.title);
         setSections(exam.sections || []);
         setServerEndTime(attempt.serverEndTime);
-        setAllowSectionJump(exam.sections?.[0]?.allowSectionJump ?? true);
 
-        // Populate initial answers map
         const initialMap = new Map<string, any>();
         if (answers && Array.isArray(answers)) {
           answers.forEach((ans: any) => {
@@ -156,20 +159,22 @@ export const ExamPage: React.FC = () => {
   const currentExamQuestions = currentSection?.questions || [];
   const currentExamQuestion = currentExamQuestions[currentQuestionIndex] || null;
   const currentQuestion: Question | null = currentExamQuestion?.question || null;
+  const allowSectionJump = currentSection?.allowSectionJump ?? sections[0]?.allowSectionJump ?? true;
 
-  // Active answer for currently selected question
   const currentAnswer = currentQuestion ? answersMap.get(currentQuestion.id) : null;
 
-  // Mark current question as visited
+  // Mark current question as visited & reset per-question timer
   useEffect(() => {
     if (!currentQuestion || !currentExamQuestion || !attemptId) return;
 
     questionStartTime.current = Date.now();
+    const existing = answersMapRef.current.get(currentQuestion.id);
+    setLiveQuestionSeconds(existing?.timeSpentSeconds || 0);
 
     setAnswersMap((prev) => {
       const next = new Map(prev);
-      const existing = next.get(currentQuestion.id);
-      if (!existing) {
+      const prevEntry = next.get(currentQuestion.id);
+      if (!prevEntry) {
         next.set(currentQuestion.id, {
           questionId: currentQuestion.id,
           examQuestionId: currentExamQuestion.id,
@@ -179,43 +184,29 @@ export const ExamPage: React.FC = () => {
           numericalAnswer: null,
           timeSpentSeconds: 0,
         });
-      } else if (!existing.isVisited) {
-        next.set(currentQuestion.id, { ...existing, isVisited: true });
+      } else if (!prevEntry.isVisited) {
+        next.set(currentQuestion.id, { ...prevEntry, isVisited: true });
       }
       return next;
     });
-  }, [currentSectionIndex, currentQuestionIndex, currentQuestion?.id]);
 
-  // Persist / Save Answer to Backend (or offline queue)
-  const saveCurrentResponse = useCallback(
-    async (isMarked: boolean = false) => {
-      if (!currentQuestion || !currentExamQuestion || !attemptId) return;
+    const tick = setInterval(() => {
+      setLiveQuestionSeconds((prev) => prev + 1);
+    }, 1000);
 
-      const timeSpent = Math.floor((Date.now() - questionStartTime.current) / 1000);
-      questionStartTime.current = Date.now();
+    return () => {
+      clearInterval(tick);
+      if (numericalDebounceRef.current) {
+        clearTimeout(numericalDebounceRef.current);
+        numericalDebounceRef.current = null;
+      }
+    };
+  }, [currentSectionIndex, currentQuestionIndex, currentQuestion?.id, currentExamQuestion, attemptId]);
 
-      const existing = answersMap.get(currentQuestion.id) || {};
-      const payload: SaveAnswerInput = {
-        questionId: currentQuestion.id,
-        examQuestionId: currentExamQuestion.id,
-        selectedOptions: existing.selectedOptions ?? null,
-        numericalAnswer: existing.numericalAnswer ?? null,
-        isMarkedForReview: isMarked,
-        isVisited: true,
-        timeSpentSeconds: Math.max(1, timeSpent),
-      };
-
-      // Optimistic update local map
-      setAnswersMap((prev) => {
-        const next = new Map(prev);
-        next.set(currentQuestion.id, {
-          ...existing,
-          ...payload,
-        });
-        return next;
-      });
-
-      // Send to server or queue
+  // Sync a payload to the backend (or offline queue)
+  const syncPayload = useCallback(
+    async (payload: SaveAnswerInput) => {
+      if (!attemptId) return;
       if (navigator.onLine) {
         try {
           await api.post(`/attempts/${attemptId}/answer`, payload);
@@ -226,18 +217,50 @@ export const ExamPage: React.FC = () => {
         queueAnswer(payload);
       }
     },
-    [currentQuestion, currentExamQuestion, attemptId, answersMap, queueAnswer]
+    [attemptId, queueAnswer]
   );
 
-  // Handlers for option / numerical choice selection
-  const handleSelectOption = (optIdx: number) => {
-    if (!currentQuestion) return;
+  // Persist current question response (optionally overriding mark status)
+  const saveCurrentResponse = useCallback(
+    async (markOverride?: boolean) => {
+      if (!currentQuestion || !currentExamQuestion || !attemptId) return;
 
-    setAnswersMap((prev) => {
-      const next = new Map(prev);
-      const existing = next.get(currentQuestion.id) || {};
+      const deltaSeconds = Math.floor((Date.now() - questionStartTime.current) / 1000);
+      questionStartTime.current = Date.now();
 
+      const existing = answersMapRef.current.get(currentQuestion.id) || {};
+      const totalSpent = Math.max(1, (existing.timeSpentSeconds || 0) + deltaSeconds);
+
+      const payload: SaveAnswerInput = {
+        questionId: currentQuestion.id,
+        examQuestionId: currentExamQuestion.id,
+        selectedOptions: existing.selectedOptions ?? null,
+        numericalAnswer: existing.numericalAnswer ?? null,
+        isMarkedForReview:
+          markOverride !== undefined ? markOverride : !!existing.isMarkedForReview,
+        isVisited: true,
+        timeSpentSeconds: totalSpent,
+      };
+
+      setAnswersMap((prev) => {
+        const next = new Map(prev);
+        next.set(currentQuestion.id, { ...existing, ...payload });
+        return next;
+      });
+
+      await syncPayload(payload);
+    },
+    [currentQuestion, currentExamQuestion, attemptId, syncPayload]
+  );
+
+  // Auto-save on option selection while preserving existing Review flag
+  const handleSelectOption = useCallback(
+    (optIdx: number) => {
+      if (!currentQuestion || !currentExamQuestion) return;
+
+      const existing = answersMapRef.current.get(currentQuestion.id) || {};
       let selectedOptions: number[];
+
       if (currentQuestion.type === 'SINGLE_CHOICE') {
         selectedOptions = [optIdx];
       } else {
@@ -250,48 +273,91 @@ export const ExamPage: React.FC = () => {
         selectedOptions = arr;
       }
 
-      next.set(currentQuestion.id, {
-        ...existing,
+      const payload: SaveAnswerInput = {
+        questionId: currentQuestion.id,
+        examQuestionId: currentExamQuestion.id,
         selectedOptions,
+        numericalAnswer: existing.numericalAnswer ?? null,
+        isMarkedForReview: !!existing.isMarkedForReview,
         isVisited: true,
+        timeSpentSeconds: Math.max(1, existing.timeSpentSeconds || 1),
+      };
+
+      setAnswersMap((prev) => {
+        const next = new Map(prev);
+        next.set(currentQuestion.id, { ...existing, ...payload });
+        return next;
       });
-      return next;
-    });
-  };
 
-  const handleNumericalChange = (num: number | null) => {
-    if (!currentQuestion) return;
+      void syncPayload(payload);
+    },
+    [currentQuestion, currentExamQuestion, syncPayload]
+  );
 
-    setAnswersMap((prev) => {
-      const next = new Map(prev);
-      const existing = next.get(currentQuestion.id) || {};
-      next.set(currentQuestion.id, {
-        ...existing,
+  // Debounced auto-save on numerical input while preserving Review flag
+  const handleNumericalChange = useCallback(
+    (num: number | null) => {
+      if (!currentQuestion || !currentExamQuestion) return;
+
+      const existing = answersMapRef.current.get(currentQuestion.id) || {};
+      const payload: SaveAnswerInput = {
+        questionId: currentQuestion.id,
+        examQuestionId: currentExamQuestion.id,
+        selectedOptions: existing.selectedOptions ?? null,
         numericalAnswer: num,
+        isMarkedForReview: !!existing.isMarkedForReview,
         isVisited: true,
-      });
-      return next;
-    });
-  };
+        timeSpentSeconds: Math.max(1, existing.timeSpentSeconds || 1),
+      };
 
-  const handleClearResponse = () => {
-    if (!currentQuestion) return;
+      setAnswersMap((prev) => {
+        const next = new Map(prev);
+        next.set(currentQuestion.id, { ...existing, ...payload });
+        return next;
+      });
+
+      if (numericalDebounceRef.current) {
+        clearTimeout(numericalDebounceRef.current);
+      }
+      numericalDebounceRef.current = setTimeout(() => {
+        void syncPayload(payload);
+      }, 450);
+    },
+    [currentQuestion, currentExamQuestion, syncPayload]
+  );
+
+  // Clear Response & immediately sync to backend
+  const handleClearResponse = useCallback(() => {
+    if (!currentQuestion || !currentExamQuestion) return;
+
+    if (numericalDebounceRef.current) {
+      clearTimeout(numericalDebounceRef.current);
+      numericalDebounceRef.current = null;
+    }
+
+    const existing = answersMapRef.current.get(currentQuestion.id) || {};
+    const payload: SaveAnswerInput = {
+      questionId: currentQuestion.id,
+      examQuestionId: currentExamQuestion.id,
+      selectedOptions: null,
+      numericalAnswer: null,
+      isMarkedForReview: !!existing.isMarkedForReview,
+      isVisited: true,
+      timeSpentSeconds: Math.max(1, existing.timeSpentSeconds || 1),
+    };
 
     setAnswersMap((prev) => {
       const next = new Map(prev);
-      const existing = next.get(currentQuestion.id) || {};
-      next.set(currentQuestion.id, {
-        ...existing,
-        selectedOptions: null,
-        numericalAnswer: null,
-      });
+      next.set(currentQuestion.id, { ...existing, ...payload });
       return next;
     });
-  };
+
+    void syncPayload(payload);
+  }, [currentQuestion, currentExamQuestion, syncPayload]);
 
   // Navigation Handlers
-  const handleNext = async () => {
-    await saveCurrentResponse(false);
+  const handleNext = useCallback(async () => {
+    await saveCurrentResponse();
 
     if (currentQuestionIndex < currentExamQuestions.length - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
@@ -299,9 +365,9 @@ export const ExamPage: React.FC = () => {
       setCurrentSectionIndex((prev) => prev + 1);
       setCurrentQuestionIndex(0);
     }
-  };
+  }, [saveCurrentResponse, currentQuestionIndex, currentExamQuestions.length, currentSectionIndex, sections.length, allowSectionJump]);
 
-  const handleMarkForReviewAndNext = async () => {
+  const handleMarkForReviewAndNext = useCallback(async () => {
     await saveCurrentResponse(true);
 
     if (currentQuestionIndex < currentExamQuestions.length - 1) {
@@ -310,9 +376,11 @@ export const ExamPage: React.FC = () => {
       setCurrentSectionIndex((prev) => prev + 1);
       setCurrentQuestionIndex(0);
     }
-  };
+  }, [saveCurrentResponse, currentQuestionIndex, currentExamQuestions.length, currentSectionIndex, sections.length, allowSectionJump]);
 
-  const handlePrevious = () => {
+  const handlePrevious = useCallback(async () => {
+    await saveCurrentResponse();
+
     if (currentQuestionIndex > 0) {
       setCurrentQuestionIndex((prev) => prev - 1);
     } else if (currentSectionIndex > 0 && allowSectionJump) {
@@ -320,31 +388,40 @@ export const ExamPage: React.FC = () => {
       const prevSectionQuestions = sections[currentSectionIndex - 1]?.questions || [];
       setCurrentQuestionIndex(Math.max(0, prevSectionQuestions.length - 1));
     }
-  };
+  }, [saveCurrentResponse, currentQuestionIndex, currentSectionIndex, allowSectionJump, sections]);
 
-  const handleDirectJump = (questionIdx: number) => {
-    saveCurrentResponse(false);
-    setCurrentQuestionIndex(questionIdx);
-  };
+  const handleDirectJump = useCallback(
+    (questionIdx: number) => {
+      void saveCurrentResponse();
+      setCurrentQuestionIndex(questionIdx);
+    },
+    [saveCurrentResponse]
+  );
 
-  const handleSectionSwitch = (secIdx: number) => {
-    saveCurrentResponse(false);
-    setCurrentSectionIndex(secIdx);
-    setCurrentQuestionIndex(0);
-  };
+  const handleSectionSwitch = useCallback(
+    (secIdx: number) => {
+      void saveCurrentResponse();
+      setCurrentSectionIndex(secIdx);
+      setCurrentQuestionIndex(0);
+    },
+    [saveCurrentResponse]
+  );
 
-  const handleJumpFromQuestionPaper = (secIdx: number, qIdx: number) => {
-    saveCurrentResponse(false);
-    setCurrentSectionIndex(secIdx);
-    setCurrentQuestionIndex(qIdx);
-  };
+  const handleJumpFromQuestionPaper = useCallback(
+    (secIdx: number, qIdx: number) => {
+      void saveCurrentResponse();
+      setCurrentSectionIndex(secIdx);
+      setCurrentQuestionIndex(qIdx);
+    },
+    [saveCurrentResponse]
+  );
 
   // Submission handler
   const handleConfirmSubmit = async () => {
     if (!attemptId || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await saveCurrentResponse(false);
+      await saveCurrentResponse();
       await api.post(`/attempts/${attemptId}/submit`, { isAutoSubmit: false });
       navigate(`/student/results/${attemptId}`, { replace: true });
     } catch (err: any) {
@@ -360,16 +437,24 @@ export const ExamPage: React.FC = () => {
         isSubmitModalOpen ||
         isQuestionPaperOpen ||
         isInstructionsOpen ||
+        isCalculatorOpen ||
+        isLocked ||
         document.activeElement?.tagName === 'INPUT'
-      )
+      ) {
         return;
+      }
 
-      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+      if (e.key === 'Escape' && isMobilePaletteOpen) {
+        setIsMobilePaletteOpen(false);
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
-        handleNext();
+        void handleNext();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        handlePrevious();
+        void handlePrevious();
       } else if (['1', '2', '3', '4'].includes(e.key) && currentQuestion?.options) {
         const optIdx = parseInt(e.key, 10) - 1;
         if (optIdx < currentQuestion.options.length) {
@@ -384,24 +469,30 @@ export const ExamPage: React.FC = () => {
     isSubmitModalOpen,
     isQuestionPaperOpen,
     isInstructionsOpen,
+    isCalculatorOpen,
+    isLocked,
+    isMobilePaletteOpen,
     currentQuestion,
     handleNext,
     handlePrevious,
+    handleSelectOption,
   ]);
 
   if (isLoading) {
     return (
-      <div className="h-screen bg-[#141619] text-[#FBF9F5] flex flex-col items-center justify-center p-6 select-none font-mono animate-shutter">
-        <div className="bg-[#1D2026] border-2 border-[#2E323B] p-8 max-w-sm w-full text-center shadow-[4px_4px_0px_0px_#0C0D0F]">
-          <div className="w-12 h-12 mx-auto mb-4 bg-[#141619] border border-[#C88A2D] flex items-center justify-center">
-            <div className="w-4 h-4 bg-[#C88A2D] animate-ping" />
+      <div className="flex h-dvh flex-col items-center justify-center bg-[#FBF9F5] p-6 font-sans select-none">
+        <div className="w-full max-w-sm rounded-sm border border-[#DCD6CD] bg-white p-8 text-center">
+          <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-sm border border-[#1A2B4C] bg-[#1A2B4C] font-mono text-xs font-bold text-[#C88A2D]">
+            CBT
           </div>
-          <h2 className="font-serif text-lg font-bold text-white tracking-tight">Setting Up Test Canvas</h2>
-          <p className="text-[11px] text-[#8E929E] mt-2 leading-relaxed font-mono">
-            &gt; SYNCHRONIZING AUTHORITATIVE CLOCK &amp; QUESTION DATA...
+          <h1 className="font-serif text-lg font-bold text-[#1C1D21]">
+            Preparing Examination Workspace
+          </h1>
+          <p className="mt-2 font-mono text-xs text-[#575A65]">
+            Synchronizing timer and question paper...
           </p>
-          <div className="mt-5 h-1.5 w-full bg-[#141619] border border-[#2E323B] overflow-hidden">
-            <div className="h-full bg-[#C88A2D] animate-pulse w-4/5" />
+          <div className="mt-5 h-1.5 w-full overflow-hidden rounded-sm bg-[#EAE3D9]">
+            <div className="h-full w-3/4 animate-pulse bg-[#1A2B4C]" />
           </div>
         </div>
       </div>
@@ -410,18 +501,21 @@ export const ExamPage: React.FC = () => {
 
   if (errorMessage || !currentQuestion) {
     return (
-      <div className="h-screen bg-[#FBF9F5] flex flex-col items-center justify-center p-6 font-sans">
-        <div className="bg-white p-8 border border-[#1C1D21] shadow-tactile-lg max-w-md w-full text-center space-y-4">
-          <div className="w-12 h-12 bg-[#FDF0F0] border border-[#A83232] text-[#A83232] flex items-center justify-center mx-auto font-bold text-lg">
+      <div className="flex h-dvh flex-col items-center justify-center bg-[#FBF9F5] p-6 font-sans">
+        <div className="w-full max-w-md space-y-4 rounded-sm border border-[#DCD6CD] bg-white p-8 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-[#A83232]/40 bg-[#FDF0F0] font-mono text-lg font-bold text-[#A83232]">
             !
           </div>
-          <h2 className="font-serif text-lg font-bold text-[#1C1D21]">Examination Error</h2>
-          <p className="text-xs text-[#575A65] leading-normal">{errorMessage || 'Question not found'}</p>
+          <h1 className="font-serif text-lg font-bold text-[#1C1D21]">Examination Error</h1>
+          <p className="text-xs leading-relaxed text-[#575A65]">
+            {errorMessage || 'Question not found'}
+          </p>
           <button
+            type="button"
             onClick={() => navigate('/student/dashboard')}
-            className="w-full py-2.5 bg-[#1A2B4C] hover:bg-[#121F38] text-white font-mono text-xs uppercase font-bold btn-tactile cursor-pointer"
+            className="w-full rounded-sm border border-[#1A2B4C] bg-[#1A2B4C] py-2.5 font-mono text-xs font-semibold uppercase text-[#FBF9F5] hover:bg-[#121F38] cursor-pointer"
           >
-            Return to Candidate Dashboard
+            Return to Dashboard
           </button>
         </div>
       </div>
@@ -429,8 +523,8 @@ export const ExamPage: React.FC = () => {
   }
 
   return (
-    <div className="h-screen max-h-screen flex flex-col bg-[#FBF9F5] overflow-hidden font-sans select-none">
-      {/* 1. Header with timer, user info, font size, and quick modals */}
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-[#FBF9F5] font-sans select-none">
+      {/* 1. Header */}
       <ExamHeader
         examTitle={examTitle}
         formattedTime={formattedTime}
@@ -441,12 +535,13 @@ export const ExamPage: React.FC = () => {
         maxStrikes={maxStrikes}
         fontSize={fontSize}
         onChangeFontSize={setFontSize}
+        onOpenCalculator={() => setIsCalculatorOpen(true)}
         onOpenQuestionPaper={() => setIsQuestionPaperOpen(true)}
         onOpenInstructions={() => setIsInstructionsOpen(true)}
         onToggleMobilePalette={() => setIsMobilePaletteOpen((prev) => !prev)}
       />
 
-      {/* 2. Subject Section Switcher Tabs */}
+      {/* 2. Section Tabs */}
       <SectionTabs
         sections={sections}
         currentSectionIndex={currentSectionIndex}
@@ -454,42 +549,45 @@ export const ExamPage: React.FC = () => {
         allowSectionJump={allowSectionJump}
       />
 
-      {/* 3. Main Center Split View: Full Width Question Area on Mobile + Responsive Palette */}
+      {/* 3. Main Split Workspace */}
       <div
-        className={`flex-1 flex min-h-0 overflow-hidden relative ${
-          isLocked ? 'filter blur-sm select-none pointer-events-none' : ''
+        className={`relative flex min-h-0 flex-1 overflow-hidden ${
+          isLocked ? 'pointer-events-none select-none blur-xs' : ''
         }`}
       >
-        {/* Main Question Scroll Area (Full Width on Mobile, Left Column on Desktop) */}
-        <main className="flex-1 w-full p-4 sm:p-6 overflow-y-auto space-y-4 sm:space-y-5 bg-white border-r border-[#1C1D21] shadow-2xs">
-          <QuestionDisplay
-            question={currentQuestion}
-            questionNumber={currentQuestionIndex + 1}
-            totalQuestionsInSection={currentExamQuestions.length}
-            marks={currentSection?.marksPerQuestion || currentQuestion.marks}
-            negativeMarks={currentSection?.negativeMarksPerQuestion || currentQuestion.negativeMarks}
-            fontSize={fontSize}
-          />
-
-          {/* Option List or Numerical Input */}
-          {currentQuestion.type === 'NUMERICAL' ? (
-            <NumericalInput
-              value={currentAnswer?.numericalAnswer}
-              onChange={handleNumericalChange}
-            />
-          ) : (
-            <OptionList
-              options={currentQuestion.options || []}
-              type={currentQuestion.type as any}
-              selectedOptions={currentAnswer?.selectedOptions}
-              onSelectOption={handleSelectOption}
+        <main className="exam-scroll-pane min-w-0 flex-1 overflow-y-auto bg-white p-5 sm:p-8">
+          <div className="mx-auto max-w-3xl space-y-6">
+            <QuestionDisplay
+              question={currentQuestion}
+              questionNumber={currentQuestionIndex + 1}
+              totalQuestionsInSection={currentExamQuestions.length}
+              marks={currentSection?.marksPerQuestion || currentQuestion.marks}
+              negativeMarks={
+                currentSection?.negativeMarksPerQuestion || currentQuestion.negativeMarks
+              }
+              timeSpentSeconds={liveQuestionSeconds}
               fontSize={fontSize}
             />
-          )}
+
+            {currentQuestion.type === 'NUMERICAL' ? (
+              <NumericalInput
+                value={currentAnswer?.numericalAnswer}
+                onChange={handleNumericalChange}
+              />
+            ) : (
+              <OptionList
+                options={currentQuestion.options || []}
+                type={currentQuestion.type as 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'}
+                selectedOptions={currentAnswer?.selectedOptions}
+                onSelectOption={handleSelectOption}
+                fontSize={fontSize}
+              />
+            )}
+          </div>
         </main>
 
-        {/* Desktop Sidebar: Question Palette Grid & Legend */}
-        <div className="hidden lg:flex shrink-0">
+        {/* Desktop Sidebar */}
+        <div className="hidden shrink-0 lg:flex">
           <QuestionPalette
             questions={currentExamQuestions}
             currentQuestionIndex={currentQuestionIndex}
@@ -502,11 +600,11 @@ export const ExamPage: React.FC = () => {
         {/* Mobile Slide-Over Palette Drawer */}
         {isMobilePaletteOpen && (
           <div
-            className="fixed inset-0 z-40 lg:hidden flex bg-black/60 backdrop-blur-xs animate-in fade-in duration-100"
+            className="fixed inset-0 z-40 flex bg-[#1C1D21]/50 lg:hidden"
             onClick={() => setIsMobilePaletteOpen(false)}
           >
             <div
-              className="w-full max-w-xs sm:max-w-sm ml-auto h-full bg-white flex flex-col shadow-2xl animate-in slide-in-from-right duration-150"
+              className="ml-auto flex h-full w-full max-w-xs flex-col border-l border-[#DCD6CD] bg-[#FBF9F5] sm:max-w-sm"
               onClick={(e) => e.stopPropagation()}
             >
               <QuestionPalette
@@ -525,21 +623,24 @@ export const ExamPage: React.FC = () => {
         )}
       </div>
 
-      {/* 4. Fixed Bottom Action Control Bar */}
+      {/* 4. Bottom Action Bar */}
       <ExamNavigation
-        onPrevious={handlePrevious}
-        onSaveAndNext={handleNext}
+        onPrevious={() => void handlePrevious()}
+        onSaveAndNext={() => void handleNext()}
         onClearResponse={handleClearResponse}
-        onMarkForReviewAndNext={handleMarkForReviewAndNext}
+        onMarkForReviewAndNext={() => void handleMarkForReviewAndNext()}
         onSubmitExam={() => setIsSubmitModalOpen(true)}
-        hasPrevious={currentQuestionIndex > 0 || (currentSectionIndex > 0 && allowSectionJump)}
+        isCurrentMarked={!!currentAnswer?.isMarkedForReview}
+        hasPrevious={
+          currentQuestionIndex > 0 || (currentSectionIndex > 0 && allowSectionJump)
+        }
         hasNext={
           currentQuestionIndex < currentExamQuestions.length - 1 ||
           (currentSectionIndex < sections.length - 1 && allowSectionJump)
         }
       />
 
-      {/* 5. Modals & Overlays */}
+      {/* 5. Native Dialog Modals */}
       <SubmitConfirmModal
         isOpen={isSubmitModalOpen}
         onClose={() => setIsSubmitModalOpen(false)}
@@ -550,7 +651,6 @@ export const ExamPage: React.FC = () => {
         isSubmitting={isSubmitting}
       />
 
-      {/* Question Paper Preview Modal */}
       <QuestionPaperModal
         isOpen={isQuestionPaperOpen}
         onClose={() => setIsQuestionPaperOpen(false)}
@@ -559,13 +659,16 @@ export const ExamPage: React.FC = () => {
         onSelectQuestion={handleJumpFromQuestionPaper}
       />
 
-      {/* Instructions Modal */}
       <InstructionsModal
         isOpen={isInstructionsOpen}
         onClose={() => setIsInstructionsOpen(false)}
       />
 
-      {/* Strict Anti-Cheat Fullscreen Gate & Security Lockout Modal */}
+      <CalculatorModal
+        isOpen={isCalculatorOpen}
+        onClose={() => setIsCalculatorOpen(false)}
+      />
+
       <IntegrityWarningModal
         isLocked={isLocked}
         hasStartedFullscreen={hasStartedFullscreen}
@@ -578,48 +681,47 @@ export const ExamPage: React.FC = () => {
 
       {/* 5-Minute Absence Countdown Overlay */}
       {isAbsent && !isLocked && (
-        <div className="fixed inset-0 z-50 bg-red-950/95 backdrop-blur-sm flex items-center justify-center">
-          <div className="text-center max-w-md mx-4">
-            {/* Warning Icon */}
-            <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-red-500/20 border-2 border-red-400 flex items-center justify-center">
-              <svg className="w-10 h-10 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-              </svg>
+        <div
+          role="alert"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1D21]/90 p-4 font-sans"
+        >
+          <div className="w-full max-w-md rounded-sm border border-[#A83232] bg-white p-6 text-center">
+            <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-sm border border-[#A83232]/40 bg-[#FDF0F0] font-mono text-lg font-bold text-[#A83232]">
+              !
             </div>
 
-            {/* Title */}
-            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-              You Have Left the Exam
+            <h1 className="font-serif text-xl font-bold text-[#1C1D21]">
+              You Have Left the Exam Window
             </h1>
-            <p className="text-red-300 text-sm sm:text-base mb-8">
-              Return to the test window immediately. Your exam will be auto-submitted when the countdown reaches zero.
+            <p className="mt-1.5 text-xs leading-relaxed text-[#575A65]">
+              Return to the test window immediately. Your examination will auto-submit when the countdown reaches zero.
             </p>
 
-            {/* Big Countdown */}
-            <div className={`text-7xl sm:text-8xl font-mono font-black mb-4 tabular-nums ${
-              (exitSecondsRemaining ?? 0) <= 30 ? 'text-red-400 animate-pulse' :
-              (exitSecondsRemaining ?? 0) <= 60 ? 'text-orange-400' : 'text-white'
-            }`}>
+            <div
+              className={`my-6 font-mono text-6xl font-bold tabular-nums ${
+                (exitSecondsRemaining ?? 0) <= 30
+                  ? 'animate-pulse text-[#A83232]'
+                  : (exitSecondsRemaining ?? 0) <= 60
+                  ? 'text-[#C88A2D]'
+                  : 'text-[#1C1D21]'
+              }`}
+            >
               {exitSecondsRemaining !== null
-                ? `${Math.floor(exitSecondsRemaining / 60)}:${String(exitSecondsRemaining % 60).padStart(2, '0')}`
+                ? `${Math.floor(exitSecondsRemaining / 60)}:${String(
+                    exitSecondsRemaining % 60
+                  ).padStart(2, '0')}`
                 : '5:00'}
             </div>
 
-            <p className="text-red-400 text-xs uppercase tracking-widest font-semibold">
-              Remaining before auto-submission
-            </p>
-
-            {/* Progress bar */}
-            <div className="mt-6 h-2 w-full bg-red-900 rounded-full overflow-hidden">
+            <div className="h-1.5 w-full overflow-hidden rounded-sm bg-[#EAE3D9]">
               <div
-                className="h-full bg-red-500 transition-all duration-1000"
+                className="h-full bg-[#A83232] transition-all duration-1000"
                 style={{ width: `${((exitSecondsRemaining ?? 0) / 300) * 100}%` }}
               />
             </div>
 
-            <p className="mt-6 text-red-400/70 text-xs">
-              Click on this window or return to the exam to dismiss
+            <p className="mt-4 font-mono text-[11px] uppercase tracking-wider text-[#575A65]">
+              Click anywhere on this window to resume
             </p>
           </div>
         </div>
