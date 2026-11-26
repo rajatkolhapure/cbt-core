@@ -6,10 +6,7 @@ interface NumericalInputProps {
   onChange: (val: number | null) => void;
 }
 
-export const NumericalInput: React.FC<NumericalInputProps> = ({
-  value,
-  onChange,
-}) => {
+export const NumericalInput: React.FC<NumericalInputProps> = ({ value, onChange }) => {
   const displayValue = value !== undefined && value !== null ? String(value) : '';
 
   const handleKeyPress = (char: string) => {
@@ -22,7 +19,8 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
         onChange(null);
       } else {
         const next = displayValue.slice(0, -1);
-        onChange(Number(next));
+        const parsed = Number(next);
+        onChange(Number.isNaN(parsed) ? null : parsed);
       }
       return;
     }
@@ -34,8 +32,11 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
     }
 
     const nextStr = displayValue + char;
+    if (nextStr === '-' || nextStr === '.') {
+      return;
+    }
     const num = Number(nextStr);
-    if (!isNaN(num)) {
+    if (!Number.isNaN(num)) {
       onChange(num);
     }
   };
@@ -43,13 +44,17 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
   const keypadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '-'];
 
   return (
-    <div className="space-y-4 pt-2 max-w-sm font-sans">
-      <div className="text-[11px] font-mono font-bold text-[#575A65] uppercase tracking-wider">
-        Enter Numerical Response:
-      </div>
+    <div className="max-w-sm space-y-4 pt-2 font-sans">
+      <label
+        htmlFor="numerical-answer-input"
+        className="block font-mono text-[11px] font-medium uppercase tracking-wider text-[#575A65]"
+      >
+        Numerical Response
+      </label>
 
       <div className="flex items-center gap-2">
         <input
+          id="numerical-answer-input"
           type="number"
           step="any"
           value={displayValue}
@@ -58,20 +63,20 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
             onChange(val === '' ? null : Number(val));
           }}
           placeholder="0.00"
-          className="w-full text-lg font-mono font-bold px-3.5 py-2 border border-[#1C1D21] focus:outline-none focus:bg-white focus:shadow-tactile bg-[#FBF9F5] text-[#1C1D21]"
+          className="w-full rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] px-3.5 py-2 font-mono text-lg font-bold text-[#1C1D21] focus:border-[#1A2B4C] focus:bg-white focus:outline-none"
         />
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="px-3 py-2 font-mono text-xs font-bold uppercase bg-[#FBF9F5] hover:bg-[#EAE3D9] text-[#575A65] hover:text-[#1C1D21] border border-[#1C1D21]/40 btn-tactile shrink-0 cursor-pointer"
+          className="shrink-0 rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] px-3.5 py-2.5 font-mono text-xs font-medium uppercase text-[#575A65] hover:border-[#1C1D21] hover:text-[#1C1D21] cursor-pointer"
         >
           Clear
         </button>
       </div>
 
       {/* On-screen Keypad */}
-      <div className="bg-[#F4EFEA] p-3 border border-[#1C1D21] space-y-2 select-none shadow-tactile">
-        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#575A65]">
+      <div className="space-y-2 rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] p-3 select-none">
+        <div className="font-mono text-[10px] font-medium uppercase tracking-wider text-[#575A65]">
           On-Screen Keypad
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -80,7 +85,7 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
               key={key}
               type="button"
               onClick={() => handleKeyPress(key)}
-              className="py-2.5 bg-white hover:bg-[#EAE3D9] border border-[#1C1D21] font-mono font-bold text-sm text-[#1C1D21] btn-tactile cursor-pointer"
+              className="rounded-sm border border-[#DCD6CD] bg-white py-2.5 font-mono text-sm font-semibold text-[#1C1D21] hover:border-[#1C1D21] hover:bg-[#EAE3D9] cursor-pointer"
             >
               {key}
             </button>
@@ -88,15 +93,15 @@ export const NumericalInput: React.FC<NumericalInputProps> = ({
           <button
             type="button"
             onClick={() => handleKeyPress('BACKSPACE')}
-            className="py-2.5 col-span-2 bg-[#FBF9F5] hover:bg-[#EAE3D9] border border-[#1C1D21] font-mono font-bold text-xs text-[#1C1D21] flex items-center justify-center gap-1.5 btn-tactile cursor-pointer"
+            className="col-span-2 flex items-center justify-center gap-1.5 rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] py-2.5 font-mono text-xs font-medium text-[#1C1D21] hover:border-[#1C1D21] hover:bg-[#EAE3D9] cursor-pointer"
           >
-            <Delete className="w-3.5 h-3.5 text-[#575A65]" />
+            <Delete className="h-3.5 w-3.5 text-[#575A65]" aria-hidden="true" />
             <span>Backspace</span>
           </button>
           <button
             type="button"
             onClick={() => handleKeyPress('CLEAR')}
-            className="py-2.5 bg-[#FDF0F0] hover:bg-[#FBE4E4] border border-[#A83232] font-mono font-bold text-xs text-[#A83232] hover:text-[#8F2929] btn-tactile cursor-pointer"
+            className="rounded-sm border border-[#A83232]/30 bg-[#FDF0F0] py-2.5 font-mono text-xs font-semibold text-[#A83232] hover:border-[#A83232] cursor-pointer"
           >
             Clear
           </button>

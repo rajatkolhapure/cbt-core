@@ -1,4 +1,5 @@
 import React from 'react';
+import { Timer } from 'lucide-react';
 import type { Question } from '../../types';
 import MathRenderer from '../common/MathRenderer';
 
@@ -8,7 +9,14 @@ interface QuestionDisplayProps {
   totalQuestionsInSection: number;
   marks: number;
   negativeMarks: number;
+  timeSpentSeconds?: number;
   fontSize?: 'small' | 'normal' | 'large';
+}
+
+function formatQuestionTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
@@ -17,57 +25,71 @@ export const QuestionDisplay: React.FC<QuestionDisplayProps> = ({
   totalQuestionsInSection,
   marks,
   negativeMarks,
+  timeSpentSeconds = 0,
   fontSize = 'normal',
 }) => {
   const fontSizeClass =
-    fontSize === 'small' ? 'text-base' : fontSize === 'large' ? 'text-xl' : 'text-lg';
+    fontSize === 'small' ? 'text-sm sm:text-base' : fontSize === 'large' ? 'text-lg sm:text-xl' : 'text-base sm:text-lg';
+
+  const typeLabel =
+    question.type === 'SINGLE_CHOICE'
+      ? 'Single Choice'
+      : question.type === 'MULTIPLE_CHOICE'
+      ? 'Multiple Choice'
+      : 'Numerical';
 
   return (
-    <div className="space-y-4 font-sans select-none">
-      {/* Journal Question Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-[#1C1D21]">
-        <div className="flex items-baseline gap-2.5">
-          <span className="font-serif font-bold text-lg sm:text-xl text-[#1C1D21] tracking-tight">
+    <div className="space-y-6 font-sans select-none">
+      {/* Question Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD6CD] pb-4">
+        <div className="flex items-baseline gap-2">
+          <h2 className="font-serif text-xl font-bold tracking-tight text-[#1C1D21]">
             Question {questionNumber}
-          </span>
-          <span className="text-[#575A65] font-mono text-xs uppercase">
-            / {totalQuestionsInSection}
+          </h2>
+          <span className="font-mono text-xs text-[#575A65]">
+            of {totalQuestionsInSection}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs text-[#1C1D21]">
-          <span className="text-[11px] font-bold uppercase bg-[#F4EFEA] border border-[#1C1D21] px-2 py-0.5 shadow-xs">
-            {question.type === 'SINGLE_CHOICE'
-              ? 'Single Choice'
-              : question.type === 'MULTIPLE_CHOICE'
-              ? 'Multiple Choice'
-              : 'Numerical'}
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span
+            className="inline-flex items-center gap-1 rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] px-2 py-0.5 text-[#575A65] tabular-nums"
+            title="Time spent on this question"
+          >
+            <Timer className="h-3 w-3" aria-hidden="true" />
+            <span>{formatQuestionTime(timeSpentSeconds)}</span>
           </span>
-          <span className="font-bold text-[#236B47] bg-[#EBF5F0] border border-[#236B47] px-2 py-0.5">
-            +{marks}.0
+
+          <span className="rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] px-2.5 py-0.5 text-[11px] font-medium uppercase text-[#1C1D21]">
+            {typeLabel}
           </span>
+
+          <span className="rounded-sm border border-[#236B47]/30 bg-[#EBF5F0] px-2 py-0.5 font-semibold text-[#236B47] tabular-nums">
+            +{marks}
+          </span>
+
           {negativeMarks > 0 && (
-            <span className="font-bold text-[#A83232] bg-[#FDF0F0] border border-[#A83232] px-2 py-0.5">
-              -{negativeMarks}.0
+            <span className="rounded-sm border border-[#A83232]/30 bg-[#FDF0F0] px-2 py-0.5 font-semibold text-[#A83232] tabular-nums">
+              -{negativeMarks}
             </span>
           )}
         </div>
       </div>
 
       {/* Main Question Body */}
-      <div className={`${fontSizeClass} text-[#1C1D21] leading-relaxed font-sans py-2`}>
+      <div className={`${fontSizeClass} leading-relaxed text-[#1C1D21]`}>
         <MathRenderer content={question.text} />
       </div>
 
       {/* Question Diagram / Image */}
       {question.imageUrl && (
-        <div className="my-4 max-w-lg border border-[#1C1D21] p-2 bg-[#F4EFEA] shadow-tactile">
+        <figure className="my-4 max-w-xl rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] p-3">
           <img
             src={question.imageUrl}
-            alt="Question Diagram"
-            className="max-h-72 object-contain mx-auto"
+            alt="Question diagram"
+            className="mx-auto block max-h-80 object-contain"
           />
-        </div>
+        </figure>
       )}
     </div>
   );

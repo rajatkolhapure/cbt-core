@@ -1,6 +1,5 @@
 import React from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { Clock, FileText, HelpCircle, LayoutGrid } from 'lucide-react';
+import { Calculator, Clock, FileText, HelpCircle, LayoutGrid } from 'lucide-react';
 
 interface ExamHeaderProps {
   examTitle: string;
@@ -12,6 +11,7 @@ interface ExamHeaderProps {
   maxStrikes?: number;
   fontSize: 'small' | 'normal' | 'large';
   onChangeFontSize: (size: 'small' | 'normal' | 'large') => void;
+  onOpenCalculator: () => void;
   onOpenQuestionPaper: () => void;
   onOpenInstructions: () => void;
   onToggleMobilePalette?: () => void;
@@ -24,105 +24,110 @@ export const ExamHeader: React.FC<ExamHeaderProps> = ({
   isCriticalTime,
   fontSize,
   onChangeFontSize,
+  onOpenCalculator,
   onOpenQuestionPaper,
   onOpenInstructions,
   onToggleMobilePalette,
 }) => {
-  const { user } = useAuth();
-
   return (
-    <header className="bg-[#1A2B4C] text-[#FBF9F5] px-3.5 sm:px-6 py-2.5 flex items-center justify-between gap-3 select-none shrink-0 font-sans border-b border-[#1C1D21] shadow-tactile">
+    <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DCD6CD] bg-[#1A2B4C] px-4 py-2.5 text-[#FBF9F5] select-none sm:px-6">
       {/* Left: Exam Title */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-7 h-7 bg-[#C88A2D] text-[#1C1D21] border border-[#1C1D21] flex items-center justify-center font-mono font-bold text-xs shrink-0 shadow-xs">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="shrink-0 rounded-sm border border-[#C88A2D]/60 bg-[#121F38] px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-[#C88A2D]">
           CBT
-        </div>
-        <h1 className="font-serif text-xs sm:text-sm font-bold text-white truncate max-w-[140px] sm:max-w-xs md:max-w-md">
+        </span>
+        <h1 className="truncate font-serif text-sm font-semibold tracking-tight text-[#FBF9F5] sm:text-base">
           {examTitle || 'Standardized Examination'}
         </h1>
       </div>
 
-      {/* Center: Laboratory Stopwatch / Digital Counter */}
-      <div className="flex items-center gap-2 bg-[#0C0D0F] px-3.5 py-1 border border-[#2E323B] shrink-0 shadow-inner">
+      {/* Center: Authoritative Countdown Timer */}
+      <div
+        className={`flex shrink-0 items-center gap-2 rounded-sm border px-3 py-1 font-mono tabular-nums ${
+          isCriticalTime
+            ? 'border-[#A83232] bg-[#3B1518] text-[#FDF0F0]'
+            : isLowTime
+            ? 'border-[#C88A2D] bg-[#2C2214] text-[#FBF3E4]'
+            : 'border-[#FBF9F5]/20 bg-[#121F38] text-[#FBF9F5]'
+        }`}
+        aria-live="off"
+        aria-label={`Remaining time ${formattedTime}`}
+      >
         <Clock
-          className={`w-3.5 h-3.5 ${
+          className={`h-3.5 w-3.5 ${
             isCriticalTime
-              ? 'text-[#A83232] animate-pulse'
+              ? 'animate-pulse text-[#F87171]'
               : isLowTime
               ? 'text-[#C88A2D]'
-              : 'text-[#8E929E]'
+              : 'text-[#DCD6CD]'
           }`}
+          aria-hidden="true"
         />
-        <span
-          className={`font-mono text-sm sm:text-base font-bold tracking-widest ${
-            isCriticalTime
-              ? 'text-[#A83232]'
-              : isLowTime
-              ? 'text-[#C88A2D]'
-              : 'text-[#FBF9F5]'
-          }`}
-        >
-          {formattedTime}
-        </span>
+        <span className="text-sm font-bold tracking-wider sm:text-base">{formattedTime}</span>
       </div>
 
-      {/* Right: Quick Tools & Candidate Details */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      {/* Right: Utility Tools */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {onToggleMobilePalette && (
           <button
             type="button"
             onClick={onToggleMobilePalette}
-            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 bg-[#121F38] hover:bg-[#1A2B4C] text-[#FBF9F5] text-xs font-mono uppercase border border-[#2E323B] btn-tactile cursor-pointer"
-            title="Open Question Palette"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] px-2.5 py-1.5 font-mono text-xs text-[#FBF9F5] hover:border-[#C88A2D] lg:hidden cursor-pointer"
           >
-            <LayoutGrid className="w-3.5 h-3.5 text-[#C88A2D]" />
+            <LayoutGrid className="h-3.5 w-3.5 text-[#C88A2D]" aria-hidden="true" />
             <span>Palette</span>
           </button>
         )}
 
         <button
           type="button"
-          onClick={onOpenQuestionPaper}
-          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#121F38] hover:bg-[#1A2B4C] text-[#FBF9F5] text-xs font-mono uppercase border border-[#2E323B] btn-tactile cursor-pointer"
-          title="View Full Question Paper"
+          onClick={onOpenCalculator}
+          className="inline-flex items-center gap-1.5 rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] px-2.5 py-1.5 font-mono text-xs text-[#FBF9F5] hover:border-[#C88A2D] cursor-pointer"
+          aria-label="Open scientific calculator"
         >
-          <FileText className="w-3.5 h-3.5 text-[#8E929E]" />
+          <Calculator className="h-3.5 w-3.5 text-[#C88A2D]" aria-hidden="true" />
+          <span className="hidden md:inline">Calculator</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenQuestionPaper}
+          className="inline-flex items-center gap-1.5 rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] px-2.5 py-1.5 font-mono text-xs text-[#FBF9F5] hover:border-[#C88A2D] cursor-pointer"
+        >
+          <FileText className="h-3.5 w-3.5 text-[#DCD6CD]" aria-hidden="true" />
           <span className="hidden sm:inline">Paper</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenInstructions}
-          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#121F38] hover:bg-[#1A2B4C] text-[#FBF9F5] text-xs font-mono uppercase border border-[#2E323B] btn-tactile cursor-pointer"
-          title="View Instructions"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] px-2.5 py-1.5 font-mono text-xs text-[#FBF9F5] hover:border-[#C88A2D] cursor-pointer"
         >
-          <HelpCircle className="w-3.5 h-3.5 text-[#8E929E]" />
+          <HelpCircle className="h-3.5 w-3.5 text-[#DCD6CD]" aria-hidden="true" />
           <span className="hidden sm:inline">Rules</span>
         </button>
 
-        {/* Font Switcher */}
-        <div className="hidden md:flex items-center border border-[#2E323B] bg-[#121F38]">
+        {/* Font Size Switcher */}
+        <div
+          className="hidden items-center overflow-hidden rounded-sm border border-[#FBF9F5]/20 bg-[#121F38] md:flex"
+          role="group"
+          aria-label="Question font size"
+        >
           {(['small', 'normal', 'large'] as const).map((sz) => (
             <button
               key={sz}
               type="button"
               onClick={() => onChangeFontSize(sz)}
-              className={`px-2 py-0.5 font-mono text-[10px] uppercase font-bold transition-colors duration-160 cursor-pointer ${
+              aria-pressed={fontSize === sz}
+              className={`px-2 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
                 fontSize === sz
                   ? 'bg-[#C88A2D] text-[#1C1D21]'
-                  : 'text-[#8E929E] hover:text-[#FBF9F5] hover:bg-[#1A2B4C]'
+                  : 'text-[#DCD6CD] hover:bg-[#1A2B4C] hover:text-white'
               }`}
             >
               {sz === 'small' ? 'A-' : sz === 'normal' ? 'A' : 'A+'}
             </button>
           ))}
-        </div>
-
-        {/* Candidate Badge */}
-        <div className="hidden xl:flex items-center pl-2 border-l border-[#2E323B] text-[11px] font-mono">
-          <span className="text-[#C88A2D] font-bold truncate max-w-[110px]">
-            {user?.name || 'CANDIDATE'}
-          </span>
         </div>
       </div>
     </header>

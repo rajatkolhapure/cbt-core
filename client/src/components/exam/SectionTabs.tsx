@@ -15,33 +15,39 @@ export const SectionTabs: React.FC<SectionTabsProps> = ({
   allowSectionJump = true,
 }) => {
   return (
-    <div className="bg-[#F4EFEA] border-b border-[#1C1D21] px-3.5 sm:px-6 flex items-center gap-1.5 overflow-x-auto select-none shrink-0 font-sans">
-      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#575A65] mr-1 shrink-0 hidden sm:inline">
-        SECTION:
+    <nav
+      aria-label="Exam sections"
+      className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#DCD6CD] bg-[#F4EFEA] px-4 py-2 select-none sm:px-6"
+    >
+      <span className="mr-1 hidden shrink-0 font-mono text-[11px] font-medium uppercase tracking-wider text-[#575A65] sm:inline">
+        Sections
       </span>
       {sections.map((section, idx) => {
         const isActive = idx === currentSectionIndex;
         const qCount = section.questionCount || section.questions?.length || 0;
+        const isDisabled = !allowSectionJump && !isActive;
 
         return (
           <button
             key={section.id || idx}
+            type="button"
             onClick={() => {
-              if (allowSectionJump || isActive) {
+              if (!isDisabled) {
                 onSelectSection(idx);
               }
             }}
-            disabled={!allowSectionJump && !isActive}
-            className={`px-3.5 sm:px-4 py-2 text-xs font-mono font-bold uppercase transition-colors duration-160 ease-out flex items-center gap-2 border-t border-l border-r border-[#1C1D21] -mb-px shrink-0 cursor-pointer ${
+            disabled={isDisabled}
+            aria-current={isActive ? 'page' : undefined}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-sm border px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
               isActive
-                ? 'bg-white text-[#1C1D21] border-b-white shadow-xs font-bold'
-                : 'bg-[#EAE3D9] text-[#575A65] hover:text-[#1C1D21] hover:bg-[#F4EFEA] border-b-[#1C1D21]'
-            } disabled:opacity-40 disabled:cursor-not-allowed`}
+                ? 'border-[#1A2B4C] bg-[#1A2B4C] font-semibold text-[#FBF9F5]'
+                : 'border-[#DCD6CD] bg-white font-medium text-[#575A65] hover:border-[#1C1D21] hover:text-[#1C1D21]'
+            }`}
           >
             <span>{section.name}</span>
             <span
-              className={`text-[10px] font-mono px-1.5 py-0.2 border border-[#1C1D21]/20 ${
-                isActive ? 'bg-[#C88A2D] text-[#1C1D21]' : 'bg-[#DCD6CD] text-[#575A65]'
+              className={`rounded-sm px-1.5 py-0.5 text-[10px] tabular-nums ${
+                isActive ? 'bg-[#C88A2D] font-bold text-[#1C1D21]' : 'bg-[#F4EFEA] text-[#575A65]'
               }`}
             >
               {qCount}
@@ -49,7 +55,7 @@ export const SectionTabs: React.FC<SectionTabsProps> = ({
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 };
 

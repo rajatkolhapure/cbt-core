@@ -21,75 +21,56 @@ export const OptionList: React.FC<OptionListProps> = ({
     fontSize === 'small' ? 'text-sm' : fontSize === 'large' ? 'text-lg' : 'text-base';
 
   return (
-    <div className="w-full max-w-full space-y-2.5 pt-3 select-none font-sans">
-      <div className="font-mono text-[10px] font-bold text-[#575A65] uppercase tracking-wider pl-0.5">
-        {type === 'SINGLE_CHOICE' ? '[SELECT ONE RESPONSE]' : '[SELECT ALL APPLICABLE RESPONSES]'}
-      </div>
+    <fieldset className="w-full max-w-full space-y-3 pt-2 font-sans select-none">
+      <legend className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#575A65]">
+        {type === 'SINGLE_CHOICE'
+          ? 'Select one option'
+          : 'Select all applicable options'}
+      </legend>
 
-      <div className="grid grid-cols-1 gap-2.5 w-full max-w-full">
+      <div
+        className="grid w-full max-w-full grid-cols-1 gap-2.5"
+        role={type === 'SINGLE_CHOICE' ? 'radiogroup' : 'group'}
+      >
         {options.map((option, idx) => {
           const isSelected = currentSelected.includes(idx);
-          const label = String.fromCharCode(65 + idx); // A, B, C, D...
+          const label = String.fromCharCode(65 + idx);
 
           return (
-            <div
+            <button
               key={idx}
+              type="button"
+              role={type === 'SINGLE_CHOICE' ? 'radio' : 'checkbox'}
+              aria-checked={isSelected}
               onClick={() => onSelectOption(idx)}
-              className={`group w-full max-w-full p-3 sm:p-3.5 border cursor-pointer flex items-start gap-3 min-h-[48px] btn-tactile ${
+              className={`group flex min-h-[52px] w-full max-w-full items-start gap-3.5 rounded-sm border px-4 py-3 text-left transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[#1A2B4C] bg-[#F4EFEA] hover:bg-[#EAE3D9] text-[#1C1D21] shadow-tactile'
-                  : 'border-[#1C1D21]/30 bg-white hover:border-[#1C1D21] hover:bg-[#F4EFEA] text-[#1C1D21]'
+                  ? 'border-[#1A2B4C] bg-[#F4EFEA] text-[#1C1D21]'
+                  : 'border-[#DCD6CD] bg-white text-[#1C1D21] hover:border-[#1C1D21] hover:bg-[#FBF9F5]'
               }`}
             >
-              {/* Radio or Checkbox */}
-              <div className="shrink-0 mt-0.5">
-                {type === 'SINGLE_CHOICE' ? (
-                  <div
-                    className={`w-4.5 h-4.5 border-2 flex items-center justify-center transition-colors duration-160 ${
-                      isSelected
-                        ? 'border-[#1A2B4C] bg-[#1A2B4C]'
-                        : 'border-[#1C1D21]/60 bg-white group-hover:border-[#1C1D21]'
-                    }`}
-                  >
-                    {isSelected && <div className="w-1.5 h-1.5 bg-[#C88A2D]" />}
-                  </div>
-                ) : (
-                  <div
-                    className={`w-4.5 h-4.5 border-2 flex items-center justify-center transition-colors duration-160 ${
-                      isSelected
-                        ? 'border-[#1A2B4C] bg-[#1A2B4C] text-[#C88A2D]'
-                        : 'border-[#1C1D21]/60 bg-white group-hover:border-[#1C1D21]'
-                    }`}
-                  >
-                    {isSelected && (
-                      <svg className="w-3 h-3 fill-current" viewBox="0 0 20 20">
-                        <path d="M0 11l2-2 5 5L18 3l2 2L7 18z" />
-                      </svg>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Option Letter Label */}
+              {/* Option Indicator */}
               <span
-                className={`font-mono font-bold text-xs px-2 py-0.5 border shrink-0 transition-colors duration-160 ${
+                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-xs font-bold transition-colors ${
                   isSelected
-                    ? 'bg-[#1A2B4C] text-[#C88A2D] border-[#1A2B4C]'
-                    : 'bg-[#F4EFEA] text-[#1C1D21] border-[#1C1D21]/30 group-hover:bg-[#EAE3D9] group-hover:border-[#1C1D21]/50'
+                    ? 'border-[#1A2B4C] bg-[#1A2B4C] text-[#C88A2D]'
+                    : 'border-[#DCD6CD] bg-[#FBF9F5] text-[#575A65] group-hover:border-[#1C1D21] group-hover:text-[#1C1D21]'
                 }`}
               >
                 {label}
               </span>
 
-              {/* Math / Option Content */}
-              <div className={`flex-1 min-w-0 ${fontSizeClass} leading-relaxed break-words overflow-visible pt-0.5`}>
+              {/* Option Content */}
+              <div
+                className={`min-w-0 flex-1 ${fontSizeClass} leading-relaxed break-words overflow-visible pt-0.5`}
+              >
                 <MathRenderer content={option} />
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
-    </div>
+    </fieldset>
   );
 };
 
