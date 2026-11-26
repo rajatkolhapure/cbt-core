@@ -13,27 +13,31 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
   pendingSyncCount,
 }) => {
   if (isOnline && pendingSyncCount === 0 && !isSyncing) {
-    return null; // Silent when fully connected
+    return null;
   }
 
   return (
-    <div className="fixed bottom-16 right-4 z-40 animate-in fade-in">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-16 right-4 z-40 font-mono text-xs"
+    >
       {!isOnline ? (
-        <div className="bg-amber-900 text-amber-100 px-3 py-2 rounded-md shadow-lg border border-amber-600 flex items-center gap-2 text-xs">
-          <WifiOff className="w-4 h-4 text-amber-400 animate-pulse" />
+        <div className="flex items-center gap-2 rounded-sm border border-[#C88A2D] bg-[#FEF8ED] px-3 py-2 text-[#1C1D21]">
+          <WifiOff className="h-4 w-4 shrink-0 text-[#C88A2D]" aria-hidden="true" />
           <span>
-            Connection lost — answers are saved locally ({pendingSyncCount} pending) and will sync on reconnect.
+            Offline — {pendingSyncCount} response{pendingSyncCount === 1 ? '' : 's'} queued locally
           </span>
         </div>
       ) : isSyncing ? (
-        <div className="bg-blue-900 text-blue-100 px-3 py-2 rounded-md shadow-lg border border-blue-600 flex items-center gap-2 text-xs">
-          <RefreshCw className="w-4 h-4 text-blue-400 animate-spin" />
-          <span>Synchronizing offline answers with server...</span>
+        <div className="flex items-center gap-2 rounded-sm border border-[#1A2B4C] bg-[#F4EFEA] px-3 py-2 text-[#1A2B4C]">
+          <RefreshCw className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          <span>Synchronizing responses...</span>
         </div>
       ) : (
-        <div className="bg-emerald-900 text-emerald-100 px-3 py-2 rounded-md shadow-lg border border-emerald-600 flex items-center gap-2 text-xs">
-          <Wifi className="w-4 h-4 text-emerald-400" />
-          <span>Connected — All responses synchronized.</span>
+        <div className="flex items-center gap-2 rounded-sm border border-[#236B47] bg-[#EBF5F0] px-3 py-2 text-[#236B47]">
+          <Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Connected — All responses synced</span>
         </div>
       )}
     </div>

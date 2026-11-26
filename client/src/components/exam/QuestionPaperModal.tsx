@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, FileText } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
+import { FileText, X } from 'lucide-react';
 import type { ExamSection, Question, Answer } from '../../types';
 import MathRenderer from '../common/MathRenderer';
 
@@ -18,132 +18,148 @@ export const QuestionPaperModal: React.FC<QuestionPaperModalProps> = ({
   answers,
   onSelectQuestion,
 }) => {
-  if (!isOpen) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 select-none animate-in fade-in duration-100 font-sans">
-      <div className="bg-white rounded-md border border-slate-300 shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-400" />
-            <h2 className="text-sm font-bold tracking-tight uppercase">
-              Full Question Paper Preview
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-[#C88A2D] p-1 rounded transition-colors duration-150 cursor-pointer"
-            title="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="question-paper-title"
+      onClose={onClose}
+      className="m-auto flex max-h-[88dvh] w-full max-w-4xl flex-col rounded-sm border border-[#1C1D21] bg-white p-0 text-[#1C1D21] font-sans open:flex not-open:hidden"
+    >
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between border-b border-[#DCD6CD] bg-[#1A2B4C] px-5 py-3.5 text-[#FBF9F5]">
+        <div className="flex items-center gap-2">
+          <FileText className="h-4 w-4 text-[#C88A2D]" aria-hidden="true" />
+          <h1 id="question-paper-title" className="font-serif text-base font-bold tracking-tight">
+            Question Paper Overview
+          </h1>
         </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-8 text-xs text-slate-800">
-          {sections.map((sec, secIdx) => {
-            const questions = sec.questions || [];
-
-            return (
-              <div key={sec.id || secIdx} className="space-y-4">
-                <div className="bg-slate-100 p-2.5 rounded border border-slate-300 flex items-center justify-between">
-                  <h3 className="font-bold text-slate-900 uppercase text-xs">
-                    {sec.name} ({questions.length} Questions)
-                  </h3>
-                  <span className="text-[11px] font-mono text-slate-600 font-medium">
-                    +{sec.marksPerQuestion} / -{sec.negativeMarksPerQuestion} Marks
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  {questions.map((qWrapper, qIdx) => {
-                    const q: Question = qWrapper.question;
-                    const ans = answers.get(q.id);
-                    const isAnswered =
-                      (ans?.selectedOptions && ans.selectedOptions.length > 0) ||
-                      (ans?.numericalAnswer !== null && ans?.numericalAnswer !== undefined);
-
-                    return (
-                      <div
-                        key={q.id || qIdx}
-                        className="p-4 rounded border border-slate-200 bg-white hover:border-[#1C1D21] transition-colors duration-160 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded border border-slate-200">
-                              Q{qIdx + 1}
-                            </span>
-                            <span className="text-[10px] font-mono text-slate-500 uppercase">
-                              {q.type.replace('_', ' ')}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {isAnswered ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded border border-emerald-300">
-                                Answered
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-medium px-2 py-0.5 bg-slate-100 text-slate-600 rounded border border-slate-200">
-                                Not Answered
-                              </span>
-                            )}
-                            <button
-                              onClick={() => {
-                                onSelectQuestion(secIdx, qIdx);
-                                onClose();
-                              }}
-                              className="text-xs font-mono font-bold text-[#1A2B4C] hover:text-[#C88A2D] underline cursor-pointer transition-colors duration-160"
-                            >
-                              Jump to Question
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Question Text */}
-                        <div className="text-slate-900 leading-relaxed font-medium">
-                          <MathRenderer content={q.text} />
-                        </div>
-
-                        {/* Options if MCQ */}
-                        {q.options && q.options.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                            {q.options.map((opt, optIdx) => (
-                              <div
-                                key={optIdx}
-                                className="p-2 rounded bg-slate-50 border border-slate-200 text-slate-700 flex items-start gap-2 text-[11px]"
-                              >
-                                <span className="font-mono font-bold shrink-0 text-slate-600">
-                                  ({String.fromCharCode(65 + optIdx)})
-                                </span>
-                                <div>
-                                  <MathRenderer content={opt} />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3 bg-slate-100 border-t border-slate-200 flex justify-end shrink-0">
-          <button
-            onClick={onClose}
-            className="px-5 py-2 bg-[#1A2B4C] hover:bg-[#121F38] text-[#FBF9F5] text-xs font-mono font-bold uppercase border border-[#1C1D21] btn-tactile shadow-tactile cursor-pointer"
-          >
-            Close Question Paper
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close question paper"
+          className="rounded-sm p-1 text-[#DCD6CD] hover:text-white cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
-    </div>
+
+      {/* Content */}
+      <div className="exam-scroll-pane flex-1 space-y-6 overflow-y-auto bg-[#FBF9F5] p-5 text-xs">
+        {sections.map((sec, secIdx) => {
+          const questions = sec.questions || [];
+
+          return (
+            <section key={sec.id || secIdx} className="space-y-3">
+              <div className="flex items-center justify-between rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] px-3.5 py-2">
+                <h2 className="font-mono text-xs font-bold uppercase text-[#1C1D21]">
+                  {sec.name} ({questions.length} Questions)
+                </h2>
+                <span className="font-mono text-[11px] text-[#575A65]">
+                  +{sec.marksPerQuestion} / -{sec.negativeMarksPerQuestion} Marks
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {questions.map((qWrapper, qIdx) => {
+                  const q: Question = qWrapper.question;
+                  const ans = answers.get(q.id);
+                  const isAnswered =
+                    (ans?.selectedOptions && ans.selectedOptions.length > 0) ||
+                    (ans?.numericalAnswer !== null && ans?.numericalAnswer !== undefined);
+
+                  return (
+                    <article
+                      key={q.id || qIdx}
+                      className="space-y-2.5 rounded-sm border border-[#DCD6CD] bg-white p-4 hover:border-[#1C1D21]"
+                    >
+                      <div className="flex items-center justify-between border-b border-[#DCD6CD] pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] px-2 py-0.5 font-mono text-xs font-bold text-[#1C1D21]">
+                            Q{qIdx + 1}
+                          </span>
+                          <span className="font-mono text-[10px] uppercase text-[#575A65]">
+                            {q.type.replace('_', ' ')}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          {isAnswered ? (
+                            <span className="rounded-sm border border-[#236B47]/30 bg-[#EBF5F0] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#236B47]">
+                              Answered
+                            </span>
+                          ) : (
+                            <span className="rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] px-2 py-0.5 font-mono text-[10px] text-[#575A65]">
+                              Not Answered
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectQuestion(secIdx, qIdx);
+                              onClose();
+                            }}
+                            className="font-mono text-xs font-semibold text-[#1A2B4C] underline hover:text-[#C88A2D] cursor-pointer"
+                          >
+                            Jump
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="text-sm leading-relaxed text-[#1C1D21]">
+                        <MathRenderer content={q.text} />
+                      </div>
+
+                      {q.options && q.options.length > 0 && (
+                        <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                          {q.options.map((opt, optIdx) => (
+                            <div
+                              key={optIdx}
+                              className="flex items-start gap-2 rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] p-2 text-[11px] text-[#1C1D21]"
+                            >
+                              <span className="shrink-0 font-mono font-bold text-[#575A65]">
+                                ({String.fromCharCode(65 + optIdx)})
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <MathRenderer content={opt} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Footer */}
+      <div className="flex shrink-0 justify-end border-t border-[#DCD6CD] bg-[#F4EFEA] px-5 py-3">
+        <button
+          type="button"
+          autoFocus
+          onClick={onClose}
+          className="rounded-sm border border-[#1A2B4C] bg-[#1A2B4C] px-5 py-2 font-mono text-xs font-semibold text-[#FBF9F5] hover:bg-[#121F38] cursor-pointer"
+        >
+          Close
+        </button>
+      </div>
+    </dialog>
   );
 };
 

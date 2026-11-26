@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { ExamSection, Answer } from '../../types';
 import { AlertCircle, CheckCircle2, Clock, Send, X } from 'lucide-react';
 
@@ -21,9 +21,19 @@ export const SubmitConfirmModal: React.FC<SubmitConfirmModalProps> = ({
   formattedTime,
   isSubmitting = false,
 }) => {
-  if (!isOpen) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Compute breakdown across sections
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!isOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
   const sectionSummaries = sections.map((sec) => {
     let answered = 0;
     let notAnswered = 0;
@@ -74,124 +84,135 @@ export const SubmitConfirmModal: React.FC<SubmitConfirmModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 select-none font-sans animate-in fade-in">
-      <div className="bg-white rounded-lg border border-slate-300 shadow-2xl max-w-2xl w-full flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="submit-dialog-title"
+      onClose={onClose}
+      onCancel={(e) => {
+        if (isSubmitting) e.preventDefault();
+      }}
+      className="m-auto w-full max-w-2xl rounded-sm border border-[#1C1D21] bg-white p-0 text-[#1C1D21] font-sans"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-[#DCD6CD] bg-[#1A2B4C] px-5 py-3.5 text-[#FBF9F5]">
+        <div className="flex items-center gap-2">
+          <Send className="h-4 w-4 text-[#C88A2D]" aria-hidden="true" />
+          <h1 id="submit-dialog-title" className="font-serif text-base font-bold tracking-tight">
+            Submit Examination Paper
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isSubmitting}
+          aria-label="Close submission confirmation"
+          className="rounded-sm p-1 text-[#DCD6CD] hover:text-white disabled:opacity-40 cursor-pointer"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className="space-y-4 p-5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#DCD6CD] bg-[#FBF9F5] px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Send className="w-5 h-5 text-blue-400" />
-            <h2 className="text-base font-bold tracking-tight">
-              Examination Submission Confirmation
-            </h2>
+            <Clock className="h-4 w-4 text-[#575A65]" aria-hidden="true" />
+            <span className="text-[#575A65]">Remaining Time:</span>
+            <span className="font-mono text-sm font-bold text-[#1C1D21] tabular-nums">
+              {formattedTime}
+            </span>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-[#C88A2D] p-1 transition-colors duration-150">
-            <X className="w-5 h-5" />
+          <div className="font-mono text-[#575A65]">
+            Total Questions: <span className="font-bold text-[#1C1D21]">{totals.total}</span>
+          </div>
+        </div>
+
+        {/* Summary Table */}
+        <div className="overflow-x-auto rounded-sm border border-[#DCD6CD]">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#DCD6CD] bg-[#F4EFEA] font-mono text-[11px] uppercase text-[#575A65]">
+                <th scope="col" className="px-3 py-2.5">Section</th>
+                <th scope="col" className="px-3 py-2.5 text-center">Total</th>
+                <th scope="col" className="px-3 py-2.5 text-center text-[#236B47]">Answered</th>
+                <th scope="col" className="px-3 py-2.5 text-center text-[#A83232]">Unanswered</th>
+                <th scope="col" className="px-3 py-2.5 text-center text-[#92621A]">Marked</th>
+                <th scope="col" className="px-3 py-2.5 text-center">Unvisited</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DCD6CD] font-mono tabular-nums">
+              {sectionSummaries.map((sec, idx) => (
+                <tr key={idx} className="hover:bg-[#FBF9F5]">
+                  <td className="px-3 py-2 font-sans font-medium text-[#1C1D21]">{sec.name}</td>
+                  <td className="px-3 py-2 text-center">{sec.total}</td>
+                  <td className="px-3 py-2 text-center font-semibold text-[#236B47]">
+                    {sec.answered + sec.answeredMarked}
+                  </td>
+                  <td className="px-3 py-2 text-center font-semibold text-[#A83232]">
+                    {sec.notAnswered}
+                  </td>
+                  <td className="px-3 py-2 text-center font-semibold text-[#92621A]">
+                    {sec.marked}
+                  </td>
+                  <td className="px-3 py-2 text-center text-[#575A65]">{sec.notVisited}</td>
+                </tr>
+              ))}
+              <tr className="border-t border-[#1C1D21]/30 bg-[#F4EFEA] font-bold">
+                <td className="px-3 py-2 font-sans text-[#1C1D21]">Total</td>
+                <td className="px-3 py-2 text-center">{totals.total}</td>
+                <td className="px-3 py-2 text-center text-[#236B47]">
+                  {totals.answered + totals.answeredMarked}
+                </td>
+                <td className="px-3 py-2 text-center text-[#A83232]">{totals.notAnswered}</td>
+                <td className="px-3 py-2 text-center text-[#92621A]">{totals.marked}</td>
+                <td className="px-3 py-2 text-center text-[#575A65]">{totals.notVisited}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-sm border border-[#C88A2D]/50 bg-[#FEF8ED] p-3 text-[#1C1D21]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C88A2D]" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">Confirm final submission?</p>
+            <p className="text-[11px] text-[#575A65]">
+              Once submitted, your responses are locked and scored immediately. No further edits will be allowed.
+            </p>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            autoFocus
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="rounded-sm border border-[#DCD6CD] bg-[#F4EFEA] px-4 py-2 font-mono text-xs font-medium text-[#1C1D21] hover:border-[#1C1D21] disabled:opacity-40 cursor-pointer"
+          >
+            Resume Test
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmSubmit}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 rounded-sm border border-[#1A2B4C] bg-[#1A2B4C] px-5 py-2 font-mono text-xs font-semibold text-[#FBF9F5] hover:bg-[#121F38] disabled:opacity-40 cursor-pointer"
+          >
+            {isSubmitting ? (
+              <>
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#FBF9F5] border-t-transparent" />
+                <span>Submitting...</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="h-4 w-4 text-[#C88A2D]" aria-hidden="true" />
+                <span>Confirm &amp; Submit</span>
+              </>
+            )}
           </button>
         </div>
-
-        {/* Content */}
-        <div className="p-6 space-y-4 text-xs">
-          <div className="flex items-center justify-between bg-slate-50 p-3 rounded border border-slate-200">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-slate-600" />
-              <span className="font-semibold text-slate-700">Remaining Time:</span>
-              <span className="font-mono font-bold text-slate-900 text-sm">
-                {formattedTime}
-              </span>
-            </div>
-            <div className="text-slate-600">
-              Total Questions: <span className="font-bold text-slate-900">{totals.total}</span>
-            </div>
-          </div>
-
-          {/* Detailed Section Status Summary Table */}
-          <div className="overflow-x-auto border border-gray-200 rounded">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-100 border-b border-gray-200 font-bold text-slate-700 text-[11px] uppercase">
-                  <th className="py-2.5 px-3">Section</th>
-                  <th className="py-2.5 px-3 text-center">Total</th>
-                  <th className="py-2.5 px-3 text-center text-emerald-700">Answered</th>
-                  <th className="py-2.5 px-3 text-center text-rose-700">Not Answered</th>
-                  <th className="py-2.5 px-3 text-center text-purple-700">Marked</th>
-                  <th className="py-2.5 px-3 text-center text-slate-600">Not Visited</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 font-mono">
-                {sectionSummaries.map((sec, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50">
-                    <td className="py-2 px-3 font-sans font-medium text-slate-900">
-                      {sec.name}
-                    </td>
-                    <td className="py-2 px-3 text-center">{sec.total}</td>
-                    <td className="py-2 px-3 text-center font-bold text-emerald-600">
-                      {sec.answered + sec.answeredMarked}
-                    </td>
-                    <td className="py-2 px-3 text-center font-bold text-rose-600">
-                      {sec.notAnswered}
-                    </td>
-                    <td className="py-2 px-3 text-center font-bold text-purple-600">
-                      {sec.marked}
-                    </td>
-                    <td className="py-2 px-3 text-center text-slate-500">{sec.notVisited}</td>
-                  </tr>
-                ))}
-                <tr className="bg-slate-100 font-bold border-t border-gray-300">
-                  <td className="py-2 px-3 font-sans text-slate-900">Total</td>
-                  <td className="py-2 px-3 text-center">{totals.total}</td>
-                  <td className="py-2 px-3 text-center text-emerald-700">
-                    {totals.answered + totals.answeredMarked}
-                  </td>
-                  <td className="py-2 px-3 text-center text-rose-700">{totals.notAnswered}</td>
-                  <td className="py-2 px-3 text-center text-purple-700">{totals.marked}</td>
-                  <td className="py-2 px-3 text-center text-slate-600">{totals.notVisited}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="p-3 bg-amber-50 rounded border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <p className="font-bold">Are you sure you want to submit your examination?</p>
-              <p className="text-[11px] text-amber-800">
-                Once submitted, your paper will be scored by the evaluation engine and no further response changes will be accepted.
-              </p>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="pt-2 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 py-2 bg-[#F4EFEA] hover:bg-[#EAE3D9] text-[#1C1D21] border border-[#1C1D21] font-mono font-bold text-xs uppercase btn-tactile cursor-pointer disabled:opacity-40"
-            >
-              Resume Test
-            </button>
-            <button
-              type="button"
-              onClick={onConfirmSubmit}
-              disabled={isSubmitting}
-              className="px-6 py-2 bg-[#1A2B4C] hover:bg-[#121F38] text-[#FBF9F5] font-mono font-bold text-xs uppercase border border-[#1C1D21] btn-tactile shadow-tactile flex items-center gap-2 cursor-pointer disabled:opacity-40"
-            >
-              {isSubmitting ? (
-                <>
-                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Submitting Paper...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Confirm & Submit</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 
