@@ -364,3 +364,19 @@ html.dark ::-webkit-scrollbar-thumb {
 html.dark ::-webkit-scrollbar-thumb:hover {
   background: #6E7681;
 }
+
+/* Native <dialog> scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(28, 29, 33, 0.55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.exam-scroll-pane {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
