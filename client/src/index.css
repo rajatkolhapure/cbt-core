@@ -47,31 +47,31 @@
 
 /* ─── Mechanical & Tactile Utilities ────────────────────────────────────────── */
 
-/* Tactile solid offset shadow */
+/* Tactile solid offset shadow — softened to 50% opacity ink */
 .shadow-tactile {
-  box-shadow: 2px 2px 0px 0px #1C1D21;
+  box-shadow: 2px 2px 0px 0px rgba(28, 29, 33, 0.35);
 }
 
 .shadow-tactile-lg {
-  box-shadow: 3px 3px 0px 0px #1C1D21;
+  box-shadow: 3px 3px 0px 0px rgba(28, 29, 33, 0.3);
 }
 
 .shadow-tactile-gold {
-  box-shadow: 2px 2px 0px 0px #C88A2D;
+  box-shadow: 2px 2px 0px 0px rgba(200, 138, 45, 0.45);
 }
 
 .shadow-tactile-emerald {
-  box-shadow: 2px 2px 0px 0px #236B47;
+  box-shadow: 2px 2px 0px 0px rgba(35, 107, 71, 0.4);
 }
 
 .shadow-tactile-crimson {
-  box-shadow: 2px 2px 0px 0px #A83232;
+  box-shadow: 2px 2px 0px 0px rgba(168, 50, 50, 0.4);
 }
 
 /* Mechanical Push Button Behavior */
 .btn-tactile {
-  border: 1px solid #1C1D21;
-  box-shadow: 2px 2px 0px 0px #1C1D21;
+  border: 1px solid rgba(28, 29, 33, 0.35);
+  box-shadow: 2px 2px 0px 0px rgba(28, 29, 33, 0.2);
   transition: transform 90ms cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 90ms cubic-bezier(0.16, 1, 0.3, 1),
               background-color 160ms cubic-bezier(0.4, 0, 0.2, 1),
@@ -88,7 +88,7 @@
 
 .btn-tactile:active:not(:disabled) {
   transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0px 0px #1C1D21;
+  box-shadow: 1px 1px 0px 0px rgba(28, 29, 33, 0.2);
 }
 
 .btn-tactile:disabled {
@@ -103,25 +103,25 @@
   }
 }
 
-/* Crisp Paper Card Surface */
+/* Crisp Paper Card Surface — border softened */
 .card-tactile {
   background-color: #FFFFFF;
-  border: 1px solid #1C1D21;
-  box-shadow: 3px 3px 0px 0px #1C1D21;
+  border: 1px solid #DCD6CD;
+  box-shadow: 2px 2px 0px 0px rgba(28, 29, 33, 0.12);
 }
 
 /* Inset Technical Well */
 .well-tactile {
   background-color: #F4EFEA;
-  border: 1px solid rgba(28, 29, 33, 0.15);
-  box-shadow: inset 1px 1px 2px 0px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(28, 29, 33, 0.1);
+  box-shadow: inset 1px 1px 2px 0px rgba(0, 0, 0, 0.04);
 }
 
 /* Dark Terminal Instrument Surface */
 .terminal-tactile {
   background-color: #141619;
   border: 1px solid #2E323B;
-  box-shadow: 3px 3px 0px 0px #0C0D0F;
+  box-shadow: 2px 2px 0px 0px rgba(0, 0, 0, 0.5);
 }
 
 /* Custom Scrollbar for Vintage Telemetry */
@@ -136,8 +136,8 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #8E929E;
-  border: 1px solid #1C1D21;
+  background: #B0B5BF;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {

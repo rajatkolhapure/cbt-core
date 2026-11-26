@@ -45,8 +45,8 @@ export const OptionList: React.FC<OptionListProps> = ({
               onClick={() => onSelectOption(idx)}
               className={`group flex min-h-[52px] w-full max-w-full items-start gap-3.5 rounded-sm border px-4 py-3 text-left transition-colors cursor-pointer ${
                 isSelected
-                  ? 'border-[#1A2B4C] bg-[#F4EFEA] text-[#1C1D21]'
-                  : 'border-[#DCD6CD] bg-white text-[#1C1D21] hover:border-[#1C1D21] hover:bg-[#FBF9F5]'
+                  ? 'border-[#1A2B4C]/60 bg-[#F4EFEA] text-[#1C1D21]'
+                  : 'border-[#DCD6CD] bg-white text-[#1C1D21] hover:border-[#1A2B4C]/40 hover:bg-[#FBF9F5]'
               }`}
             >
               {/* Option Indicator */}
@@ -54,7 +54,7 @@ export const OptionList: React.FC<OptionListProps> = ({
                 className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-xs font-bold transition-colors ${
                   isSelected
                     ? 'border-[#1A2B4C] bg-[#1A2B4C] text-[#C88A2D]'
-                    : 'border-[#DCD6CD] bg-[#FBF9F5] text-[#575A65] group-hover:border-[#1C1D21] group-hover:text-[#1C1D21]'
+                    : 'border-[#DCD6CD] bg-[#FBF9F5] text-[#575A65] group-hover:border-[#1A2B4C]/40 group-hover:text-[#1C1D21]'
                 }`}
               >
                 {label}

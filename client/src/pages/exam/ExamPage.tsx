@@ -499,7 +499,10 @@ export const ExamPage: React.FC = () => {
     );
   }
 
-  if (errorMessage || !currentQuestion) {
+  // Guard: if we have an explicit error, show it. But if currentQuestion is momentarily
+  // null (e.g. rapid navigation between sections while state is settling) don't
+  // redirect — wait for the next render when sections/questions resolve.
+  if (errorMessage) {
     return (
       <div className="flex h-dvh flex-col items-center justify-center bg-[#FBF9F5] p-6 font-sans">
         <div className="w-full max-w-md space-y-4 rounded-sm border border-[#DCD6CD] bg-white p-8 text-center">
@@ -507,9 +510,7 @@ export const ExamPage: React.FC = () => {
             !
           </div>
           <h1 className="font-serif text-lg font-bold text-[#1C1D21]">Examination Error</h1>
-          <p className="text-xs leading-relaxed text-[#575A65]">
-            {errorMessage || 'Question not found'}
-          </p>
+          <p className="text-xs leading-relaxed text-[#575A65]">{errorMessage}</p>
           <button
             type="button"
             onClick={() => navigate('/student/dashboard')}
@@ -517,6 +518,24 @@ export const ExamPage: React.FC = () => {
           >
             Return to Dashboard
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Sections loaded but currentQuestion is transiently null — show a brief skeleton
+  // instead of the error screen so rapid navigation doesn't bounce the user out.
+  if (!currentQuestion) {
+    return (
+      <div className="flex h-dvh flex-col items-center justify-center bg-[#FBF9F5] p-6 font-sans select-none">
+        <div className="w-full max-w-sm rounded-sm border border-[#DCD6CD] bg-white p-8 text-center">
+          <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-sm border border-[#1A2B4C] bg-[#1A2B4C] font-mono text-xs font-bold text-[#C88A2D]">
+            CBT
+          </div>
+          <p className="font-mono text-xs text-[#575A65]">Loading question…</p>
+          <div className="mt-5 h-1.5 w-full overflow-hidden rounded-sm bg-[#EAE3D9]">
+            <div className="h-full w-2/3 animate-pulse bg-[#1A2B4C]" />
+          </div>
         </div>
       </div>
     );
