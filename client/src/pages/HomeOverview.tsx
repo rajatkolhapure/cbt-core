@@ -12,6 +12,7 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../contexts/AuthContext';
@@ -19,6 +20,7 @@ import StudentStatsCard, { type StudentStats } from '../components/StudentStatsC
 import TestScoreGraph, { type ScoreDataPoint } from '../components/TestScoreGraph';
 import MathRenderer from '../components/common/MathRenderer';
 import AssignedTests from '../components/AssignedTests';
+import AttemptQuestionsModal from '../components/AttemptQuestionsModal';
 
 type Tab = 'overview' | 'assigned' | 'bookmarked' | 'upcoming' | 'history';
 
@@ -58,6 +60,7 @@ export const HomeOverview: React.FC = () => {
   const [selectedTest, setSelectedTest] = useState<LiveTestItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [reviewAttempt, setReviewAttempt] = useState<{ id: string; testName: string } | null>(null);
 
   /**
    * Fetch real student metrics from PostgreSQL Neon via Prisma
@@ -420,23 +423,47 @@ export const HomeOverview: React.FC = () => {
                     key={item.id || item.testName}
                     className="flex flex-col gap-4 rounded-2xl border border-[#263044] bg-[#151C2C] p-5 sm:flex-row sm:items-center sm:justify-between shadow-lg"
                   >
-                    <div>
+                    <div className="space-y-2">
                       <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[#8791A5]">
                         <CheckCircle2 size={14} className="text-[#10B981]" />
-                        <span>[ VERIFIED SCORE ] · {item.day}</span>
+                        <span>{item.day}</span>
                       </p>
-                      <h2 className="mt-2 font-bold text-lg text-white">{item.testName}</h2>
-                      <div className="mt-2 text-xs text-[#8791A5] font-mono">
-                        <MathRenderer content={`Question Accuracy: $\\eta = ${item.accuracy || 0}\\%$`} />
-                      </div>
+                      <h2 className="font-bold text-lg text-white">{item.testName}</h2>
+                      {(item.duration || item.questionsCount !== undefined) && (
+                        <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#8791A5]">
+                          {item.duration && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Clock size={13} className="text-[#D4A373]" />
+                              <span>{item.duration}</span>
+                            </span>
+                          )}
+                          {item.questionsCount !== undefined && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <FileText size={13} className="text-[#D4A373]" />
+                              <span>{item.questionsCount} Questions</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-left sm:text-right border-t sm:border-t-0 pt-3 sm:pt-0 border-[#263044]">
-                      <p className="font-mono text-xl font-bold text-[#D4A373]">
-                        {item.marksObtained !== undefined ? `${item.marksObtained} / ${item.totalMarks}` : `${item.score}%`}
-                      </p>
-                      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-[#10B981] font-semibold">
-                        {item.accuracy || 0}% ACCURACY
-                      </p>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-t sm:border-t-0 pt-3 sm:pt-0 border-[#263044]">
+                      <div className="text-left sm:text-right">
+                        <p className="font-mono text-xl font-bold text-[#D4A373]">
+                          {item.marksObtained !== undefined ? `${item.marksObtained} / ${item.totalMarks}` : `${item.score}%`}
+                        </p>
+                        <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-[#10B981] font-semibold">
+                          {item.accuracy || 0}% ACCURACY
+                        </p>
+                      </div>
+                      {item.id && (
+                        <button
+                          onClick={() => setReviewAttempt({ id: item.id!, testName: item.testName })}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#263044] bg-[#111724] px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[.14em] text-[#F3F4F6] hover:border-[#D4A373] hover:text-[#D4A373] transition cursor-pointer"
+                        >
+                          <span>View Questions</span>
+                          <ArrowRight size={14} />
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))
@@ -517,6 +544,12 @@ export const HomeOverview: React.FC = () => {
           </div>
         </div>
       )}
+
+      <AttemptQuestionsModal
+        attemptId={reviewAttempt?.id ?? null}
+        testName={reviewAttempt?.testName}
+        onClose={() => setReviewAttempt(null)}
+      />
     </main>
   );
 };

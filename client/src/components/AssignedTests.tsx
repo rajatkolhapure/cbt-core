@@ -1,8 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, FileText, Loader2 } from 'lucide-react';
+import { ArrowRight, Clock, FileText, Loader2 } from 'lucide-react';
 import api from '../api/client';
-import MathRenderer from './common/MathRenderer';
 
 export interface AssignedTestItem {
   id: string;
@@ -135,33 +134,15 @@ const AssignedTests: React.FC<AssignedTestsProps> = ({ tests, onListChange, isLo
         >
           {/* Test meta info */}
           <div className="space-y-2">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.18em] text-[#C85A32]">
-              <span>Paper 0{index + 1}</span>
-              <span className="text-[#526078]">/</span>
-              <span>{test.track}</span>
-              {test.bookmarked && (
-                <>
-                  <span className="text-[#526078]">/</span>
-                  <span className="text-[#D4A373]">Bookmarked</span>
-                </>
-              )}
-            </div>
             <h2 className="text-lg font-bold text-[#F3F4F6]">{test.name}</h2>
-            <div className="text-xs text-[#D4A373] font-mono py-1 overflow-visible break-words">
-              <MathRenderer content={test.formula} />
-            </div>
-            <div className="flex flex-wrap gap-2.5 font-mono text-[9px] uppercase tracking-wider text-[#8791A5]">
-              <span className="bg-[#111724] border border-[#263044] px-2 py-0.5 rounded">
-                [FORMAT: {test.format}]
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#8791A5]">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock size={13} className="text-[#D4A373]" />
+                <span>{test.duration}</span>
               </span>
-              <span className="bg-[#111724] border border-[#263044] px-2 py-0.5 rounded">
-                [ENCRYPTION: SECURE]
-              </span>
-              <span className="bg-[#111724] border border-[#263044] px-2 py-0.5 rounded">
-                [DURATION: {test.duration}]
-              </span>
-              <span className="bg-[#111724] border border-[#263044] px-2 py-0.5 rounded">
-                [QUESTIONS: {test.questionsCount}]
+              <span className="inline-flex items-center gap-1.5">
+                <FileText size={13} className="text-[#D4A373]" />
+                <span>{test.questionsCount} Questions</span>
               </span>
             </div>
           </div>

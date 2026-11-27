@@ -16,6 +16,8 @@ export interface ScoreDataPoint {
   testName: string;
   day: string;
   date?: string;
+  duration?: string;
+  questionsCount?: number;
   score: number;
   marksObtained?: number;
   totalMarks?: number;

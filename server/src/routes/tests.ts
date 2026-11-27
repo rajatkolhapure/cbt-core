@@ -89,6 +89,12 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
             id: true,
             title: true,
             totalMarks: true,
+            duration: true,
+            sections: {
+              select: {
+                questionCount: true,
+              },
+            },
           },
         },
       },
@@ -121,12 +127,16 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
         month: 'short',
       });
 
+      const examQuestionCount = att.exam?.sections?.reduce((sum, s) => sum + (s.questionCount || 0), 0) || 0;
+
       return {
         id: att.id,
         examId: att.examId,
         testName: att.exam?.title || 'Examination Docket',
         day: dayFormatted,
         date: submittedDate.toISOString(),
+        duration: att.exam?.duration ? `${att.exam.duration}M` : undefined,
+        questionsCount: totalQ || examQuestionCount,
         score: att.percentage ? Math.round(att.percentage * 10) / 10 : (att.marksObtained || 0),
         marksObtained: att.marksObtained || 0,
         totalMarks: att.totalMarks || att.exam?.totalMarks || 100,
