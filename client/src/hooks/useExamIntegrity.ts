@@ -226,11 +226,6 @@ export function useExamIntegrity({
 
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
-      logEvent('CONTEXT_MENU_ATTEMPT');
-      recordViolation(
-        'CONTEXT_MENU_ATTEMPT',
-        'Right-click context menu is disabled during the examination.'
-      );
       return false;
     };
 
