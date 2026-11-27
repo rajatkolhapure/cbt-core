@@ -14,22 +14,26 @@ import {
   AlertCircle,
   X,
   BookOpen,
-  Sparkles,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 
 export const QuestionBankPage: React.FC = () => {
-  const navigate = useNavigate();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Filters
+  // Filters & Pagination
   const [selectedSubject, setSelectedSubject] = useState<string>('');
   const [selectedChapter, setSelectedChapter] = useState<string>('');
   const [selectedType, setSelectedType] = useState<string>('');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('');
   const [search, setSearch] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [pagination, setPagination] = useState<{ page: number; limit: number; total: number; totalPages: number }>({
+    page: 1,
+    limit: 20,
+    total: 0,
+    totalPages: 1,
+  });
 
   // Modals
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -59,6 +63,10 @@ export const QuestionBankPage: React.FC = () => {
   const [importResult, setImportResult] = useState<any>(null);
   const [isImporting, setIsImporting] = useState(false);
 
+  // Bulk selection states
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
   const fetchSubjects = async () => {
     try {
       const res = await api.get('/questions/subjects');
@@ -71,10 +79,10 @@ export const QuestionBankPage: React.FC = () => {
     }
   };
 
-  const fetchQuestions = async () => {
+  const fetchQuestions = async (targetPage = page) => {
     setIsLoading(true);
     try {
-      const params: any = {};
+      const params: any = { page: targetPage, limit: 20 };
       if (selectedSubject) params.subjectId = selectedSubject;
       if (selectedChapter) params.chapterId = selectedChapter;
       if (selectedType) params.type = selectedType;
@@ -83,6 +91,9 @@ export const QuestionBankPage: React.FC = () => {
 
       const res = await api.get('/questions', { params });
       setQuestions(res.data.questions || []);
+      if (res.data.pagination) {
+        setPagination(res.data.pagination);
+      }
     } catch (err) {
       console.error('Failed to load questions:', err);
     } finally {
@@ -95,12 +106,14 @@ export const QuestionBankPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchQuestions();
+    setPage(1);
+    fetchQuestions(1);
   }, [selectedSubject, selectedChapter, selectedType, selectedDifficulty]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchQuestions();
+    setPage(1);
+    fetchQuestions(1);
   };
 
   const resetForm = () => {
@@ -181,10 +194,50 @@ export const QuestionBankPage: React.FC = () => {
     if (!confirm('Are you sure you want to delete this question?')) return;
     try {
       await api.delete(`/questions/${id}`);
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
       fetchQuestions();
       fetchSubjects();
     } catch (err: any) {
       alert(err.response?.data?.error || 'Failed to delete question');
+    }
+  };
+
+  const allOnPageSelected =
+    questions.length > 0 && questions.every((q) => selectedIds.includes(q.id));
+
+  const toggleSelectAllOnPage = () => {
+    const pageIds = questions.map((q) => q.id);
+    if (allOnPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectQuestion = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Are you sure you want to delete ${selectedIds.length} selected question(s)?`)) {
+      return;
+    }
+    setIsBulkDeleting(true);
+    try {
+      await api.post('/questions/bulk-delete', { ids: selectedIds });
+      setSelectedIds([]);
+      const nextPage =
+        selectedIds.length >= questions.length && page > 1 ? page - 1 : page;
+      setPage(nextPage);
+      await fetchQuestions(nextPage);
+      fetchSubjects();
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to delete selected questions');
+    } finally {
+      setIsBulkDeleting(false);
     }
   };
 
@@ -255,13 +308,6 @@ export const QuestionBankPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => navigate('/admin/questions/import')}
-            className="inline-flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded transition shadow-xs"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>AI Importer</span>
-          </button>
           <button
             onClick={() => setIsSubjectModalOpen(true)}
             className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3 py-2 rounded border border-slate-300 transition"
@@ -382,6 +428,49 @@ export const QuestionBankPage: React.FC = () => {
         </form>
       </div>
 
+      {/* Bulk Selection Bar */}
+      {!isLoading && questions.length > 0 && (
+        <div className="bg-white px-4 py-2.5 rounded-lg border border-gray-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={allOnPageSelected}
+              onChange={toggleSelectAllOnPage}
+              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+            />
+            <span>Select all on page ({questions.length})</span>
+          </label>
+
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono text-slate-600">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 border border-gray-300 rounded hover:bg-slate-50 transition cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={isBulkDeleting}
+                className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded transition shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>
+                  {isBulkDeleting
+                    ? 'Deleting...'
+                    : `Delete Selected (${selectedIds.length})`}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Questions Listing */}
       <div className="space-y-4">
         {isLoading ? (
@@ -406,8 +495,15 @@ export const QuestionBankPage: React.FC = () => {
               {/* Question Header meta */}
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(q.id)}
+                    onChange={() => toggleSelectQuestion(q.id)}
+                    aria-label={`Select question ${(pagination.page - 1) * pagination.limit + idx + 1}`}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
                   <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                    Q{idx + 1}
+                    Q{(pagination.page - 1) * pagination.limit + idx + 1}
                   </span>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                     {q.subject?.name || 'General'}
@@ -431,6 +527,11 @@ export const QuestionBankPage: React.FC = () => {
                   >
                     {q.difficulty}
                   </span>
+                  {q.tags?.some((t: string) => t === 'ai-verified' || t.startsWith('ai:')) && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                      ✓ AI Verified
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -458,6 +559,18 @@ export const QuestionBankPage: React.FC = () => {
               <div className="text-sm font-medium text-slate-900 leading-relaxed">
                 <MathRenderer content={q.text} />
               </div>
+
+              {/* Question Diagram */}
+              {q.imageUrl && (
+                <div className="mt-3 p-2.5 bg-slate-50 border border-slate-200 rounded flex justify-center">
+                  <img
+                    src={q.imageUrl}
+                    alt={`Question ${(pagination.page - 1) * pagination.limit + idx + 1} diagram`}
+                    className="max-h-64 max-w-full object-contain rounded"
+                    loading="lazy"
+                  />
+                </div>
+              )}
 
               {/* Options display */}
               {q.options && Array.isArray(q.options) && q.options.length > 0 && (
@@ -503,16 +616,58 @@ export const QuestionBankPage: React.FC = () => {
               )}
 
               {/* Explanation & Tags */}
-              {q.explanation && (
-                <div className="mt-3 bg-slate-50 border-l-2 border-slate-400 p-2.5 text-xs text-slate-700">
-                  <span className="font-semibold text-slate-800">Explanation: </span>
-                  <MathRenderer content={q.explanation} />
-                </div>
-              )}
+              {q.explanation &&
+                q.explanation !== 'Verified via Gemini AI Auditor.' &&
+                q.explanation !== 'Verified via Gemini AI Auditor' && (
+                  <div className="mt-3 bg-slate-50 border-l-2 border-slate-400 p-2.5 text-xs text-slate-700">
+                    <span className="font-semibold text-slate-800">Explanation: </span>
+                    <MathRenderer content={q.explanation} />
+                  </div>
+                )}
             </div>
           ))
         )}
       </div>
+
+      {/* Pagination Footer */}
+      {!isLoading && pagination.total > 0 && (
+        <div className="bg-white px-4 py-3 rounded-lg border border-gray-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-mono">
+          <span className="text-slate-600">
+            Showing <span className="font-semibold text-slate-900">{(pagination.page - 1) * pagination.limit + 1}</span> to{' '}
+            <span className="font-semibold text-slate-900">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of{' '}
+            <span className="font-semibold text-slate-900">{pagination.total}</span> questions
+          </span>
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  const prevPage = Math.max(1, pagination.page - 1);
+                  setPage(prevPage);
+                  fetchQuestions(prevPage);
+                }}
+                disabled={pagination.page <= 1}
+                className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium transition cursor-pointer"
+              >
+                Previous
+              </button>
+              <span className="px-3 py-1.5 bg-slate-100 text-slate-700 rounded border border-slate-200">
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                onClick={() => {
+                  const nextPage = Math.min(pagination.totalPages, pagination.page + 1);
+                  setPage(nextPage);
+                  fetchQuestions(nextPage);
+                }}
+                disabled={pagination.page >= pagination.totalPages}
+                className="px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 font-medium transition cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* CREATE / EDIT QUESTION MODAL */}
       {isCreateOpen && (

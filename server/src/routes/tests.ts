@@ -308,7 +308,7 @@ router.get('/resume-check/:examId', async (req: AuthRequest, res: Response, next
     const userId = req.user?.userId || req.user?.id;
     if (!userId) return res.status(401).json({ error: 'Unauthorized candidate session' });
 
-    const { examId } = req.params;
+    const examId = String(req.params.examId);
 
     const assignment = await prisma.examAssignment.findUnique({
       where: { examId_userId: { examId, userId } },

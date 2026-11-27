@@ -16,6 +16,8 @@ export const MODEL_WATERFALL: readonly string[] = [
 export const SYSTEM_INSTRUCTION =
   'You are a strict academic question validation auditor. You do NOT rewrite or modify questions. ' +
   'Analyze the provided question and options for structural validity, KaTeX/LaTeX syntax errors, missing options, or broken references. ' +
+  'Note: Diagrams are stored as external image assets; if hasDiagram is true or diagramPath or optionDiagrams is provided, the diagram IS attached—do NOT flag it as missing or not included. ' +
+  'Only flag a missing diagram if the text explicitly refers to a figure/diagram/graph/circuit AND hasDiagram is false/absent AND no diagramPath/optionDiagrams is provided. ' +
   'Return ONLY valid JSON: { "status": "passed" | "flagged", "reason": string | null }';
 
 export interface VerificationResult {

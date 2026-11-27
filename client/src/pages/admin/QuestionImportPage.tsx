@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../api/client';
 import MathRenderer from '../../components/common/MathRenderer';
+import { resolveCorrectAnswer } from '../../utils/questionImportHelpers';
 import {
   Upload,
   FileJson,
@@ -171,16 +172,23 @@ export const QuestionImportPage: React.FC = () => {
     return rawList.map((q) => {
       // Prioritize latexOptions if available, falling back to options
       const rawOpts = q.latexOptions && q.latexOptions.length > 0 ? q.latexOptions : q.options || [];
-      const normalizedOptions: string[] = Array.isArray(rawOpts)
-        ? rawOpts.map(normalizeOptionText)
+      const rawOptsArray = Array.isArray(rawOpts)
+        ? rawOpts
         : typeof rawOpts === 'object' && rawOpts !== null
-        ? Object.values(rawOpts).map(normalizeOptionText)
+        ? Object.values(rawOpts)
         : [];
+      const normalizedOptions: string[] = rawOptsArray.map(normalizeOptionText);
+      const resolvedAnswer = resolveCorrectAnswer(
+        q,
+        rawOptsArray,
+        q.type || q.questionType || 'SINGLE_CHOICE'
+      );
 
       return {
         ...q,
         options: normalizedOptions,
         latexOptions: normalizedOptions,
+        correctAnswer: resolvedAnswer !== undefined ? resolvedAnswer : q.correctAnswer,
       };
     });
   };
@@ -360,16 +368,19 @@ export const QuestionImportPage: React.FC = () => {
       const payloadList = passedQuestions.map((q) => ({
         subjectId: selectedSubjectId,
         chapterId: selectedChapterId || undefined,
+        subject: (q as any).subject || (q as any).subjectName,
+        chapter: (q as any).chapter || (q as any).topic || (q as any).chapterName,
         type: q.type || q.questionType || 'SINGLE_CHOICE',
         text: q.text || q.questionText || q.latexQuestion || q.question || '',
         options: q.options || q.latexOptions || ['Option A', 'Option B', 'Option C', 'Option D'],
         correctAnswer: q.correctAnswer !== undefined ? q.correctAnswer : 0,
+        correctOptions: (q as any).correctOptions,
         marks: q.marks || 4,
         negativeMarks: q.negativeMarks || 1,
         difficulty: q.difficulty || 'MEDIUM',
-        explanation: q.explanation || 'Verified via Gemini AI Auditor.',
-        diagramPath: (q as any).diagramPath || undefined,
-        hasDiagram: (q as any).hasDiagram || false,
+        explanation: q.explanation || (q as any).solution || (q as any).detailedSolution || undefined,
+        diagramPath: (q as any).diagramPath || (q as any).localImagePath || undefined,
+        hasDiagram: Boolean((q as any).hasDiagram || (q as any).diagramPath || (q as any).localImagePath),
       }));
 
       const IMPORT_CHUNK_SIZE = 50;
@@ -381,7 +392,7 @@ export const QuestionImportPage: React.FC = () => {
         const res = await api.post('/questions/import-verified', {
           questions: chunk,
         });
-        totalImported += (res.data.count || chunk.length);
+        totalImported += (res.data.imported ?? res.data.count ?? 0);
       }
 
       setImportSuccessModal({ count: totalImported });

@@ -115,8 +115,8 @@ describe('End-to-End Question Import Flow with Real Extracted Dataset', () => {
         hasDiagram: true,
         diagramPath: dummyDiagram,
         status: vRes.status === 'passed' ? 'APPROVED' : 'FLAGGED',
-        aiConfidence: vRes.confidence,
-        aiRationale: vRes.rationale,
+        verificationStatus: vRes.status,
+        verificationModel: vRes.modelUsed,
       };
     });
 

@@ -153,6 +153,18 @@ export class QuestionService {
     });
   }
 
+  async bulkDeleteQuestions(ids: string[]) {
+    const result = await prisma.question.updateMany({
+      where: {
+        id: { in: ids },
+        isActive: true,
+      },
+      data: { isActive: false },
+    });
+
+    return { deleted: result.count };
+  }
+
   async bulkImport(data: BulkImportQuestionsInput) {
     const results = {
       total: data.questions.length,

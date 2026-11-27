@@ -8,6 +8,7 @@ import {
   createSubjectSchema,
   createChapterSchema,
   bulkImportQuestionsSchema,
+  bulkDeleteQuestionsSchema,
 } from '../validators/question.validators';
 import {
   aiVerifyBatchSchema,
@@ -68,6 +69,13 @@ router.post(
   requireAdmin,
   validate(importVerifiedSchema),
   (req, res, next) => questionController.importVerified(req, res, next)
+);
+
+router.post(
+  '/bulk-delete',
+  requireAdmin,
+  validate(bulkDeleteQuestionsSchema),
+  (req, res, next) => questionController.bulkDelete(req, res, next)
 );
 
 router.put(

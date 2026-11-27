@@ -350,15 +350,50 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
       }
 
       // 6. Correct Answer Resolution
+      const resolveOptionIndex = (rawKey: any): number => {
+        const strKey = String(rawKey ?? '').trim();
+        if (!strKey) return 0;
+
+        let matchedIdx = -1;
+        if (Array.isArray(item.latexOptions)) {
+          matchedIdx = item.latexOptions.findIndex(
+            (o: any) => String(o?.key) === strKey || String(o?.id) === strKey
+          );
+        }
+        if (matchedIdx === -1 && Array.isArray(item.options)) {
+          matchedIdx = item.options.findIndex(
+            (o: any) => String(o?.key) === strKey || String(o?.id) === strKey
+          );
+        }
+        if (matchedIdx !== -1) return matchedIdx;
+
+        const maxOpts = options?.length || 4;
+        const parsed = parseInt(strKey, 10);
+        if (!isNaN(parsed)) {
+          if (parsed >= 1 && parsed <= maxOpts) return parsed - 1;
+          if (parsed >= 0 && parsed < maxOpts) return parsed;
+        }
+
+        const upper = strKey.toUpperCase();
+        if (/^[A-Z]$/.test(upper)) {
+          const letterIdx = upper.charCodeAt(0) - 65;
+          if (letterIdx >= 0 && letterIdx < maxOpts) return letterIdx;
+        }
+
+        return 0;
+      };
+
       let correctAnswer: any = null;
       if (type === 'NUMERICAL') {
-        if (item.correctAnswer !== undefined && item.correctAnswer !== null) {
-          correctAnswer =
-            typeof item.correctAnswer === 'number'
-              ? item.correctAnswer
-              : parseFloat(String(item.correctAnswer));
-        } else if (Array.isArray(item.correctOptions) && item.correctOptions.length > 0) {
-          correctAnswer = parseFloat(String(item.correctOptions[0]));
+        const rawNum =
+          item.correctAnswer !== undefined && item.correctAnswer !== null
+            ? item.correctAnswer
+            : Array.isArray(item.correctOptions) && item.correctOptions.length > 0
+              ? item.correctOptions[0]
+              : (item.answer ?? item.correctOption);
+        if (rawNum !== undefined && rawNum !== null && String(rawNum).trim() !== '') {
+          const parsedNum = typeof rawNum === 'number' ? rawNum : parseFloat(String(rawNum));
+          correctAnswer = isNaN(parsedNum) ? 0 : parsedNum;
         } else {
           correctAnswer = 0;
         }
@@ -366,77 +401,45 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
         if (typeof item.correctAnswer === 'number') {
           correctAnswer = item.correctAnswer;
         } else if (Array.isArray(item.correctOptions) && item.correctOptions.length > 0) {
-          const rawKey = String(item.correctOptions[0]);
-          let matchedIdx = -1;
-          if (Array.isArray(item.latexOptions)) {
-            matchedIdx = item.latexOptions.findIndex(
-              (o: any) => String(o?.key) === rawKey || String(o?.id) === rawKey
-            );
-          }
-          if (matchedIdx === -1 && Array.isArray(item.options)) {
-            matchedIdx = item.options.findIndex(
-              (o: any) => String(o?.key) === rawKey || String(o?.id) === rawKey
-            );
-          }
-          if (matchedIdx !== -1) {
-            correctAnswer = matchedIdx;
-          } else {
-            const parsed = parseInt(rawKey, 10);
-            if (!isNaN(parsed) && parsed >= 1 && parsed <= (options?.length || 4)) {
-              correctAnswer = parsed - 1;
-            } else if (!isNaN(parsed) && parsed >= 0 && parsed < (options?.length || 4)) {
-              correctAnswer = parsed;
-            } else {
-              correctAnswer = 0;
-            }
-          }
-        } else if (typeof item.correctAnswer === 'string') {
-          const parsed = parseInt(item.correctAnswer, 10);
-          if (!isNaN(parsed) && parsed >= 1 && parsed <= (options?.length || 4)) {
-            correctAnswer = parsed - 1;
-          } else if (!isNaN(parsed) && parsed >= 0 && parsed < (options?.length || 4)) {
-            correctAnswer = parsed;
-          } else {
-            correctAnswer = 0;
-          }
+          correctAnswer = resolveOptionIndex(item.correctOptions[0]);
+        } else if (item.correctAnswer !== undefined && item.correctAnswer !== null && String(item.correctAnswer).trim() !== '') {
+          correctAnswer = resolveOptionIndex(item.correctAnswer);
+        } else if (item.correctOption !== undefined && item.correctOption !== null) {
+          correctAnswer = resolveOptionIndex(item.correctOption);
+        } else if (item.answer !== undefined && item.answer !== null) {
+          correctAnswer = resolveOptionIndex(item.answer);
         } else {
           correctAnswer = 0;
         }
       } else if (type === 'MULTIPLE_CHOICE') {
         if (Array.isArray(item.correctAnswer)) {
-          correctAnswer = item.correctAnswer;
-        } else if (Array.isArray(item.correctOptions)) {
-          correctAnswer = item.correctOptions.map((rawKey: any) => {
-            const strKey = String(rawKey);
-            let idx = -1;
-            if (Array.isArray(item.latexOptions)) {
-              idx = item.latexOptions.findIndex(
-                (o: any) => String(o?.key) === strKey || String(o?.id) === strKey
-              );
-            }
-            if (idx === -1 && Array.isArray(item.options)) {
-              idx = item.options.findIndex(
-                (o: any) => String(o?.key) === strKey || String(o?.id) === strKey
-              );
-            }
-            if (idx !== -1) return idx;
-            const parsed = parseInt(strKey, 10);
-            return !isNaN(parsed) && parsed >= 1 ? parsed - 1 : 0;
-          });
+          correctAnswer = item.correctAnswer.map((v: any) =>
+            typeof v === 'number' ? v : resolveOptionIndex(v)
+          );
+        } else if (Array.isArray(item.correctOptions) && item.correctOptions.length > 0) {
+          correctAnswer = item.correctOptions.map(resolveOptionIndex);
+        } else if (typeof item.correctAnswer === 'string' && item.correctAnswer.trim() !== '') {
+          correctAnswer = item.correctAnswer.split(',').map((s: string) => resolveOptionIndex(s));
         } else {
           correctAnswer = [0];
         }
       }
 
       // 7. Diagram Asset Copying
-      let imageUrl: string | null = item.imageUrl || null;
-      const diagramSource = item.diagramPath || item.localImagePath;
-      if (diagramSource || item.hasDiagram) {
+      let imageUrl: string | null = null;
+      const hasDiagram =
+        item.hasDiagram !== undefined
+          ? Boolean(item.hasDiagram)
+          : Boolean(item.diagramPath);
+      const diagramSource = hasDiagram ? (item.diagramPath || item.localImagePath) : null;
+      if (hasDiagram) {
         if (diagramSource) {
           const copiedUrl = await copyDiagramAsset(diagramSource);
           if (copiedUrl) {
             imageUrl = copiedUrl;
           }
+        } else if (item.imageUrl) {
+          imageUrl = item.imageUrl;
         }
       }
 

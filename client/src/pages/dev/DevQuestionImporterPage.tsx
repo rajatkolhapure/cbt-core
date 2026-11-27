@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
 import MathRenderer from '../../components/common/MathRenderer';
+import { resolveCorrectAnswer } from '../../utils/questionImportHelpers';
 import {
   Sparkles,
   Play,
@@ -285,14 +286,26 @@ export const DevQuestionImporterPage: React.FC = () => {
           ? undefined
           : rawExp;
 
-      const diagramSource =
+      const rawDiagramSource =
         q.diagramPath ||
-        q.localImagePath ||
-        (q.hasDiagram ? q.imageUrl : null) ||
-        q.imagePath ||
         q.diagramUrl ||
         q.diagram ||
+        q.imagePath ||
         null;
+      const hasActualDiagram =
+        q.hasDiagram !== undefined ? Boolean(q.hasDiagram) : Boolean(rawDiagramSource);
+      const diagramSource = hasActualDiagram ? (rawDiagramSource || (q.hasDiagram ? q.imageUrl : null)) : null;
+
+      const rawOptsArray = Array.isArray(rawOpts)
+        ? rawOpts
+        : typeof rawOpts === 'object' && rawOpts !== null
+        ? Object.values(rawOpts)
+        : [];
+      const resolvedAnswer = resolveCorrectAnswer(
+        q,
+        rawOptsArray,
+        q.type || q.questionType || 'SINGLE_CHOICE'
+      );
 
       return {
         ...q,
@@ -301,7 +314,8 @@ export const DevQuestionImporterPage: React.FC = () => {
         explanation: cleanExp,
         options: normalizedOptions,
         latexOptions: q.latexOptions || normalizedOptions,
-        hasDiagram: Boolean(q.hasDiagram || diagramSource),
+        correctAnswer: resolvedAnswer !== undefined ? resolvedAnswer : q.correctAnswer,
+        hasDiagram: hasActualDiagram,
         diagramPath: diagramSource,
         localImagePath: q.localImagePath || null,
         imageUrl: q.imageUrl || null,
@@ -413,6 +427,9 @@ export const DevQuestionImporterPage: React.FC = () => {
         options: q.options || (Array.isArray(q.latexOptions) ? q.latexOptions.map(normalizeOptionText) : []),
         type: q.type || q.questionType || 'SINGLE_CHOICE',
         correctAnswer: q.correctAnswer,
+        hasDiagram: Boolean(q.hasDiagram),
+        ...(q.hasDiagram && q.diagramPath ? { diagramPath: q.diagramPath } : {}),
+        ...(q.optionDiagrams && Object.keys(q.optionDiagrams).length > 0 ? { optionDiagrams: q.optionDiagrams } : {}),
       }));
 
       const requestPayload = {
@@ -767,12 +784,13 @@ export const DevQuestionImporterPage: React.FC = () => {
           text: q.text || q.questionText || q.latexQuestion || q.question || '',
           options: q.options || (Array.isArray(q.latexOptions) ? q.latexOptions.map(normalizeOptionText) : ['Option A', 'Option B', 'Option C', 'Option D']),
           correctAnswer: q.correctAnswer !== undefined ? q.correctAnswer : 0,
+          correctOptions: (q as any).correctOptions,
           marks: q.marks || 4,
           negativeMarks: q.negativeMarks || 1,
           difficulty: q.difficulty || 'MEDIUM',
           explanation: cleanedExplanation,
-          diagramPath: q.diagramPath || q.localImagePath || undefined,
-          hasDiagram: Boolean(q.hasDiagram || q.diagramPath || q.localImagePath),
+          diagramPath: q.hasDiagram ? (q.diagramPath || undefined) : undefined,
+          hasDiagram: Boolean(q.hasDiagram),
         };
       });
 
@@ -787,7 +805,7 @@ export const DevQuestionImporterPage: React.FC = () => {
         const res = await api.post('/questions/import-verified', {
           questions: chunk,
         });
-        totalImported += res.data.count || chunk.length;
+        totalImported += res.data.imported ?? res.data.count ?? 0;
       }
 
       setImportSuccessModal({ count: totalImported });
@@ -1394,13 +1412,14 @@ export const DevQuestionImporterPage: React.FC = () => {
                 const qText = q.text || q.questionText || q.latexQuestion || q.question || '';
                 const qType = q.type || q.questionType || 'SINGLE_CHOICE';
 
-                const diagramPathCandidate =
-                  q.diagramPath ||
-                  q.localImagePath ||
-                  (q.hasDiagram ? q.imageUrl : null) ||
-                  (q as any).imagePath ||
-                  (q as any).diagramUrl ||
-                  (q as any).diagram;
+                const diagramPathCandidate = q.hasDiagram
+                  ? q.diagramPath ||
+                    (q as any).diagramUrl ||
+                    (q as any).diagram ||
+                    (q as any).imagePath ||
+                    q.imageUrl ||
+                    null
+                  : null;
                 const diagramSrc = getDiagramUrl(diagramPathCandidate);
 
                 return (
@@ -1594,6 +1613,14 @@ export const DevQuestionImporterPage: React.FC = () => {
                             </div>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {/* Numerical Answer Preview */}
+                    {(qType === 'NUMERICAL' || qType === 'INTEGER' || qType === 'NUMERIC') && q.correctAnswer !== undefined && (
+                      <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded text-xs text-emerald-900 dark:text-emerald-300">
+                        <span className="font-semibold">Correct Numerical Answer: </span>
+                        <span className="font-mono font-bold">{String(q.correctAnswer)}</span>
                       </div>
                     )}
 

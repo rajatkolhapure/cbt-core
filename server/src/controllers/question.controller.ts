@@ -60,6 +60,16 @@ export class QuestionController {
     }
   }
 
+  async bulkDelete(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const { ids } = req.body;
+      const result = await questionService.bulkDeleteQuestions(ids);
+      res.json({ message: 'Questions deleted successfully', ...result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async bulkImport(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const result = await questionService.bulkImport(req.body);

@@ -34,7 +34,7 @@ describe('AI Verification Engine Tests', () => {
     }) as typeof fetch;
   }
 
-  test('valid question returns status passed and modelUsed gemini-3.8-flash', async () => {
+  test('valid question returns status passed and modelUsed gemini-3.1-flash-lite', async () => {
     const validQuestion = {
       question: 'What is the value of $\\int_0^1 x^2 \\, dx$?',
       type: 'SINGLE_CHOICE',
@@ -61,9 +61,9 @@ describe('AI Verification Engine Tests', () => {
     assert.equal(results[0].questionIndex, 0);
     assert.equal(results[0].status, 'passed');
     assert.equal(results[0].reason, null);
-    assert.equal(results[0].modelUsed, 'gemini-3.8-flash');
+    assert.equal(results[0].modelUsed, 'gemini-3.1-flash-lite');
     assert.equal(fetchCalls.length, 1);
-    assert.ok(fetchCalls[0].url.includes('models/gemini-3.8-flash:generateContent'));
+    assert.ok(fetchCalls[0].url.includes('models/gemini-3.1-flash-lite:generateContent'));
   });
 
   test('question with unclosed LaTeX brace returns status flagged', async () => {
@@ -125,7 +125,7 @@ describe('AI Verification Engine Tests', () => {
       for (const m of MODEL_WATERFALL) {
         if (url.includes(`models/${m}:`)) {
           modelsAttempted.push(m);
-          if (m === 'gemini-3.1-flash-lite') {
+          if (m === 'gemini-3.6-flash') {
             // Last model succeeds
             return {
               status: 200,
@@ -161,16 +161,16 @@ describe('AI Verification Engine Tests', () => {
 
     assert.equal(results.length, 1);
     assert.equal(results[0].status, 'passed');
-    assert.equal(results[0].modelUsed, 'gemini-3.1-flash-lite');
+    assert.equal(results[0].modelUsed, 'gemini-3.6-flash');
     assert.equal(results[0].reason, null);
 
     // Verify all 5 models were called in exact waterfall sequence
     assert.deepEqual(modelsAttempted, [
+      'gemini-3.1-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
-      'gemini-3-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
     ]);
   });
 
@@ -310,7 +310,7 @@ describe('AI Verification Engine Tests', () => {
 
     assert.equal(results[0].status, 'flagged');
     assert.equal(results[0].reason, 'Question refers to Figure 1 but no diagram is attached');
-    assert.equal(results[0].modelUsed, 'gemini-3.8-flash');
+    assert.equal(results[0].modelUsed, 'gemini-3.1-flash-lite');
   });
 
   test('handles markdown code block wrapped JSON response from Gemini', async () => {

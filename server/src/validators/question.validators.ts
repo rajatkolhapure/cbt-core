@@ -50,8 +50,13 @@ export const bulkImportQuestionsSchema = z.object({
   questions: z.array(bulkImportQuestionItemSchema).min(1, 'At least one question is required'),
 });
 
+export const bulkDeleteQuestionsSchema = z.object({
+  ids: z.array(z.string().uuid('Invalid question ID')).min(1, 'At least one question ID is required'),
+});
+
 export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
 export type CreateChapterInput = z.infer<typeof createChapterSchema>;
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
 export type UpdateQuestionInput = z.infer<typeof updateQuestionSchema>;
 export type BulkImportQuestionsInput = z.infer<typeof bulkImportQuestionsSchema>;
+export type BulkDeleteQuestionsInput = z.infer<typeof bulkDeleteQuestionsSchema>;

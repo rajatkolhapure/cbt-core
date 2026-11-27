@@ -9,7 +9,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import QuestionBankPage from './pages/admin/QuestionBankPage';
-import QuestionImportPage from './pages/admin/QuestionImportPage';
+import DevQuestionImporterPage from './pages/dev/DevQuestionImporterPage';
 import ExamManagementPage from './pages/admin/ExamManagementPage';
 import StudentManagementPage from './pages/admin/StudentManagementPage';
 import ResultsAnalyticsPage from './pages/admin/ResultsAnalyticsPage';
@@ -43,13 +43,14 @@ export const AppRoutes: React.FC = () => {
           <Route index element={<DashboardPage />} />
           <Route path="live" element={<LiveMonitoringPage />} />
           <Route path="questions" element={<QuestionBankPage />} />
-          <Route path="questions/import" element={<QuestionImportPage />} />
           <Route path="exams" element={<ExamManagementPage />} />
           <Route path="students" element={<StudentManagementPage />} />
           <Route path="assign-test" element={<AssignTest />} />
           <Route path="results" element={<ResultsAnalyticsPage />} />
           <Route path="integrity" element={<IntegrityLogsPage />} />
         </Route>
+        {/* Dedicated Dev Workbench Route */}
+        <Route path="/dev/importer" element={<DevQuestionImporterPage />} />
       </Route>
 
       {/* Protected Student Routes */}

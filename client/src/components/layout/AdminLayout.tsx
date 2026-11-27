@@ -13,7 +13,6 @@ import {
   Radio,
   Sun,
   Moon,
-  Sparkles,
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -53,7 +52,6 @@ export const AdminLayout: React.FC = () => {
     { label: 'Dashboard', path: '/admin', icon: LayoutDashboard },
     { label: 'Live Monitoring', path: '/admin/live', icon: Radio, isLive: true },
     { label: 'Question Bank', path: '/admin/questions', icon: HelpCircle },
-    { label: 'AI Importer', path: '/admin/questions/import', icon: Sparkles },
     { label: 'Exam Builder', path: '/admin/exams', icon: FileSpreadsheet },
     { label: 'Students', path: '/admin/students', icon: Users },
     { label: 'Assign Test', path: '/admin/assign-test', icon: FileSpreadsheet },
