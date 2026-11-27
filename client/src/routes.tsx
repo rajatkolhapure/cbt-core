@@ -57,8 +57,8 @@ export const AppRoutes: React.FC = () => {
       <Route element={<ProtectedRoute requiredRole="STUDENT" />}>
         <Route path="/student" element={<StudentLayout />}>
           <Route index element={<StudentDashboard />} />
-          <Route path="results/:attemptId" element={<ExamResultPage />} />
         </Route>
+        <Route path="/student/results/:attemptId" element={<ExamResultPage />} />
         {/* Locked-down CBT Exam Interface without standard layout chrome */}
         <Route path="/exam/:examId" element={<ExamPage />} />
       </Route>
