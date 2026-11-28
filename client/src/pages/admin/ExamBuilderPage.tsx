@@ -47,8 +47,15 @@ function toLocalDateTimeInput(isoString?: string | null): string {
 
 function formatOptionLabel(opt: any): string {
   if (typeof opt === 'string') return opt;
-  if (opt && typeof opt === 'object') return opt.text || opt.latex || opt.value || JSON.stringify(opt);
+  if (opt && typeof opt === 'object') return opt.text || opt.latex || opt.value || '';
   return String(opt ?? '');
+}
+
+function getOptionImageUrl(opt: any): string | null {
+  if (opt && typeof opt === 'object') {
+    return opt.imageUrl || opt.diagramUrl || null;
+  }
+  return null;
 }
 
 function isOptionCorrect(q: Question, idx: number): boolean {
@@ -999,12 +1006,26 @@ export const ExamBuilderPage: React.FC = () => {
                         <MathRenderer content={q.text} />
                       </div>
 
+                      {/* Question Diagram / Image */}
+                      {q.imageUrl && (
+                        <figure className="mb-3 max-w-md border border-[#DCD6CD] dark:border-[#2E323B] bg-[#FBF9F5] dark:bg-[#0E1117] p-2">
+                          <img
+                            src={q.imageUrl}
+                            alt="Question diagram"
+                            className="mx-auto block max-h-56 object-contain"
+                            loading="lazy"
+                          />
+                        </figure>
+                      )}
+
                       {/* Options / Answer Choices Preview */}
                       {optionsList.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-[#DCD6CD]/60 dark:border-[#2E323B]">
                           {optionsList.map((opt, optIdx) => {
                             const correct = isOptionCorrect(q, optIdx);
                             const letter = String.fromCharCode(65 + optIdx);
+                            const optText = formatOptionLabel(opt);
+                            const optImage = getOptionImageUrl(opt);
                             return (
                               <div
                                 key={optIdx}
@@ -1021,8 +1042,18 @@ export const ExamBuilderPage: React.FC = () => {
                                 >
                                   ({letter})
                                 </span>
-                                <div className="min-w-0 flex-1">
-                                  <MathRenderer content={formatOptionLabel(opt)} inline />
+                                <div className="min-w-0 flex-1 space-y-1.5">
+                                  {optText && <MathRenderer content={optText} inline />}
+                                  {optImage && (
+                                    <div className="bg-white p-1 border border-[#DCD6CD] inline-block">
+                                      <img
+                                        src={optImage}
+                                        alt={`Option ${letter} diagram`}
+                                        className="max-h-32 max-w-full object-contain"
+                                        loading="lazy"
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                                 {correct && (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-[#236B47] dark:text-[#4ADE80] shrink-0 mt-0.5" />
