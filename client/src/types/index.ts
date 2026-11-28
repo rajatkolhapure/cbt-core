@@ -84,6 +84,8 @@ export interface Exam {
   shuffleOptions: boolean;
   allowReview: boolean;
   showResultImmediately: boolean;
+  resultReleaseAt?: string | null;
+  resultDelayMinutes?: number | null;
   integrityPolicy?: any;
   examEnvironment: ExamEnvironment;
   scheduledStart?: string | null;

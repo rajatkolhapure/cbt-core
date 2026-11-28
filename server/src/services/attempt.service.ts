@@ -4,6 +4,12 @@ import { AppError } from '../middleware/error.middleware';
 import { ExamStateMachine } from '../engines/exam-state-machine';
 import { TimerEngine } from '../engines/timer-engine';
 import { ScoringEngine, type QuestionEvaluationInput } from '../engines/scoring-engine';
+import {
+  seededShuffle,
+  getOptionPermutation,
+  mapShuffledToCanonical,
+  mapCanonicalToShuffled,
+} from '../utils/shuffle';
 import type {
   StartAttemptInput,
   SaveAnswerInput,
@@ -199,6 +205,49 @@ export class AttemptService {
       ? TimerEngine.getSnapshot(attempt.startedAt, attempt.serverEndTime, attempt.exam.duration)
       : null;
 
+    // Apply per-attempt deterministic question & option shuffling for students
+    const questionPermMap = new Map<string, number[]>();
+    const sections = attempt.exam.sections.map((section: any) => {
+      let questions = section.questions;
+      if (role !== 'ADMIN' && attempt.exam.shuffleQuestions) {
+        questions = seededShuffle(questions, `${attempt.id}:${section.id}`);
+      }
+
+      if (role !== 'ADMIN' && attempt.exam.shuffleOptions) {
+        questions = questions.map((eq: any) => {
+          const opts = eq.question?.options;
+          if (Array.isArray(opts) && opts.length > 1) {
+            const perm = getOptionPermutation(opts.length, `${attempt.id}:${eq.question.id}`);
+            questionPermMap.set(eq.question.id, perm);
+            return {
+              ...eq,
+              question: {
+                ...eq.question,
+                options: perm.map((idx) => opts[idx]),
+              },
+            };
+          }
+          return eq;
+        });
+      }
+
+      return {
+        ...section,
+        questions,
+      };
+    });
+
+    const answers = attempt.answers.map((ans: any) => {
+      const perm = questionPermMap.get(ans.questionId);
+      if (perm && Array.isArray(ans.selectedOptions)) {
+        return {
+          ...ans,
+          selectedOptions: mapCanonicalToShuffled(ans.selectedOptions.map(Number), perm),
+        };
+      }
+      return ans;
+    });
+
     return {
       attempt: {
         id: attempt.id,
@@ -223,9 +272,9 @@ export class AttemptService {
         showResultImmediately: attempt.exam.showResultImmediately,
         examEnvironment: attempt.exam.examEnvironment,
         integrityPolicy: attempt.exam.integrityPolicy,
-        sections: attempt.exam.sections,
+        sections,
       },
-      answers: attempt.answers,
+      answers,
       timer: timerSnapshot,
       serverTime: TimerEngine.getServerTime(),
     };
@@ -234,6 +283,9 @@ export class AttemptService {
   async saveAnswer(attemptId: string, userId: string, data: SaveAnswerInput) {
     const attempt = await prisma.attempt.findUnique({
       where: { id: attemptId },
+      include: {
+        exam: { select: { shuffleOptions: true } },
+      },
     });
 
     if (!attempt) {
@@ -254,6 +306,22 @@ export class AttemptService {
       throw new AppError(400, 'Examination time has expired. Exam submitted automatically.');
     }
 
+    let canonicalSelectedOptions = data.selectedOptions;
+    if (
+      attempt.exam.shuffleOptions &&
+      Array.isArray(data.selectedOptions) &&
+      data.selectedOptions.length > 0
+    ) {
+      const q = await prisma.question.findUnique({
+        where: { id: data.questionId },
+        select: { options: true },
+      });
+      if (Array.isArray(q?.options) && q.options.length > 1) {
+        const perm = getOptionPermutation(q.options.length, `${attemptId}:${data.questionId}`);
+        canonicalSelectedOptions = mapShuffledToCanonical(data.selectedOptions.map(Number), perm);
+      }
+    }
+
     const answer = await prisma.answer.upsert({
       where: {
         attemptId_questionId: {
@@ -262,7 +330,7 @@ export class AttemptService {
         },
       },
       update: {
-        selectedOptions: data.selectedOptions !== undefined ? (data.selectedOptions as any) : undefined,
+        selectedOptions: canonicalSelectedOptions !== undefined ? (canonicalSelectedOptions as any) : undefined,
         numericalAnswer: data.numericalAnswer !== undefined ? data.numericalAnswer : undefined,
         isMarkedForReview: data.isMarkedForReview !== undefined ? data.isMarkedForReview : undefined,
         isVisited: data.isVisited !== undefined ? data.isVisited : true,
@@ -273,7 +341,7 @@ export class AttemptService {
         attemptId,
         questionId: data.questionId,
         examQuestionId: data.examQuestionId,
-        selectedOptions: data.selectedOptions ? (data.selectedOptions as any) : undefined,
+        selectedOptions: canonicalSelectedOptions ? (canonicalSelectedOptions as any) : undefined,
         numericalAnswer: data.numericalAnswer,
         isMarkedForReview: data.isMarkedForReview || false,
         isVisited: data.isVisited ?? true,
@@ -291,6 +359,9 @@ export class AttemptService {
   ) {
     const attempt = await prisma.attempt.findUnique({
       where: { id: attemptId },
+      include: {
+        exam: { select: { shuffleOptions: true } },
+      },
     });
 
     if (!attempt) {
@@ -305,9 +376,40 @@ export class AttemptService {
       throw new AppError(400, `Cannot save answers. Attempt state is ${attempt.state}`);
     }
 
+    const optionCountMap = new Map<string, number>();
+    if (attempt.exam.shuffleOptions) {
+      const qIds = data.answers
+        .filter((a) => Array.isArray(a.selectedOptions) && a.selectedOptions.length > 0)
+        .map((a) => a.questionId);
+      if (qIds.length > 0) {
+        const qs = await prisma.question.findMany({
+          where: { id: { in: qIds } },
+          select: { id: true, options: true },
+        });
+        for (const q of qs) {
+          if (Array.isArray(q.options)) {
+            optionCountMap.set(q.id, q.options.length);
+          }
+        }
+      }
+    }
+
     const results = await Promise.all(
-      data.answers.map((ans) =>
-        prisma.answer.upsert({
+      data.answers.map((ans) => {
+        let canonicalSelected = ans.selectedOptions;
+        if (
+          attempt.exam.shuffleOptions &&
+          Array.isArray(ans.selectedOptions) &&
+          ans.selectedOptions.length > 0
+        ) {
+          const optCount = optionCountMap.get(ans.questionId) || 0;
+          if (optCount > 1) {
+            const perm = getOptionPermutation(optCount, `${attemptId}:${ans.questionId}`);
+            canonicalSelected = mapShuffledToCanonical(ans.selectedOptions.map(Number), perm);
+          }
+        }
+
+        return prisma.answer.upsert({
           where: {
             attemptId_questionId: {
               attemptId,
@@ -315,7 +417,7 @@ export class AttemptService {
             },
           },
           update: {
-            selectedOptions: ans.selectedOptions !== undefined ? (ans.selectedOptions as any) : undefined,
+            selectedOptions: canonicalSelected !== undefined ? (canonicalSelected as any) : undefined,
             numericalAnswer: ans.numericalAnswer !== undefined ? ans.numericalAnswer : undefined,
             isMarkedForReview: ans.isMarkedForReview !== undefined ? ans.isMarkedForReview : undefined,
             isVisited: ans.isVisited !== undefined ? ans.isVisited : true,
@@ -326,14 +428,14 @@ export class AttemptService {
             attemptId,
             questionId: ans.questionId,
             examQuestionId: ans.examQuestionId,
-            selectedOptions: ans.selectedOptions ? (ans.selectedOptions as any) : undefined,
+            selectedOptions: canonicalSelected ? (canonicalSelected as any) : undefined,
             numericalAnswer: ans.numericalAnswer,
             isMarkedForReview: ans.isMarkedForReview || false,
             isVisited: ans.isVisited ?? true,
             timeSpentSeconds: ans.timeSpentSeconds || 0,
           },
-        })
-      )
+        });
+      })
     );
 
     return {
@@ -530,13 +632,33 @@ export class AttemptService {
       throw new AppError(400, 'Results not available for unsubmitted attempt');
     }
 
-    if (
-      role !== 'ADMIN' &&
-      !attempt.exam.showResultImmediately
-    ) {
+    let isResultReleased = attempt.exam.showResultImmediately;
+    let releaseAt: Date | null = null;
+
+    if (!isResultReleased) {
+      if (attempt.exam.resultReleaseAt) {
+        releaseAt = attempt.exam.resultReleaseAt;
+        isResultReleased = new Date() >= releaseAt;
+      } else if (attempt.exam.resultDelayMinutes && attempt.submittedAt) {
+        releaseAt = new Date(
+          attempt.submittedAt.getTime() + attempt.exam.resultDelayMinutes * 60_000
+        );
+        isResultReleased = new Date() >= releaseAt;
+      }
+    }
+
+    if (role !== 'ADMIN' && !isResultReleased) {
       return {
-        message: 'Exam submitted successfully. Results will be published later.',
+        pending: true,
+        message: releaseAt
+          ? `Exam submitted successfully. Results will be released on ${releaseAt.toLocaleString()}.`
+          : 'Exam submitted successfully. Results will be published later by the administrator.',
         submittedAt: attempt.submittedAt,
+        releaseAt: releaseAt ? releaseAt.toISOString() : null,
+        exam: {
+          id: attempt.exam.id,
+          title: attempt.exam.title,
+        },
       };
     }
 

@@ -140,6 +140,8 @@ export class ExamService {
           shuffleOptions: examData.shuffleOptions ?? false,
           allowReview: examData.allowReview ?? true,
           showResultImmediately: examData.showResultImmediately ?? true,
+          resultReleaseAt: examData.resultReleaseAt ? new Date(examData.resultReleaseAt) : null,
+          resultDelayMinutes: examData.resultDelayMinutes ?? null,
           integrityPolicy: examData.integrityPolicy ?? null,
           examEnvironment: examData.examEnvironment ?? 'STANDARD_BROWSER',
           scheduledStart: examData.scheduledStart ? new Date(examData.scheduledStart) : null,
@@ -209,6 +211,12 @@ export class ExamService {
         where: { id },
         data: {
           ...examData,
+          resultReleaseAt: examData.resultReleaseAt !== undefined
+            ? (examData.resultReleaseAt ? new Date(examData.resultReleaseAt) : null)
+            : existing.resultReleaseAt,
+          resultDelayMinutes: examData.resultDelayMinutes !== undefined
+            ? examData.resultDelayMinutes
+            : existing.resultDelayMinutes,
           scheduledStart: examData.scheduledStart !== undefined
             ? (examData.scheduledStart ? new Date(examData.scheduledStart) : null)
             : existing.scheduledStart,
@@ -278,11 +286,7 @@ export class ExamService {
       throw new AppError(404, 'Exam not found');
     }
 
-    return prisma.$transaction(async (tx) => {
-      // Attempts (and their answers referencing examQuestions) lack onDelete: Cascade on Exam
-      await tx.attempt.deleteMany({ where: { examId: id } });
-      return tx.exam.delete({ where: { id } });
-    });
+    return prisma.exam.delete({ where: { id } });
   }
 
   async togglePublish(id: string) {

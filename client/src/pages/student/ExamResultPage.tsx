@@ -10,6 +10,7 @@ import {
   FileText,
   LogOut,
   AlertTriangle,
+  Clock,
 } from 'lucide-react';
 
 interface SectionSummary {
@@ -35,6 +36,10 @@ interface EvaluationData {
 }
 
 interface ResultPayload {
+  pending?: boolean;
+  message?: string;
+  submittedAt?: string;
+  releaseAt?: string | null;
   evaluation?: EvaluationData;
   attempt?: {
     id?: string;
@@ -54,27 +59,59 @@ export const ExamResultPage: React.FC = () => {
   const [resultData, setResultData] = useState<ResultPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [countdownText, setCountdownText] = useState<string>('');
+
+  const fetchResults = async () => {
+    if (!attemptId) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const res = await api.get(`/attempts/${attemptId}/result`);
+      setResultData(res.data);
+    } catch (err) {
+      console.error('Failed to load result:', err);
+      setLoadError('Unable to retrieve scorecard for this attempt.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchResults = async () => {
-      if (!attemptId) {
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      setLoadError(null);
-      try {
-        const res = await api.get(`/attempts/${attemptId}/result`);
-        setResultData(res.data);
-      } catch (err) {
-        console.error('Failed to load result:', err);
-        setLoadError('Unable to retrieve scorecard for this attempt.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
     fetchResults();
   }, [attemptId]);
+
+  useEffect(() => {
+    if (!resultData?.pending || !resultData?.releaseAt) {
+      setCountdownText('');
+      return;
+    }
+
+    const targetMs = new Date(resultData.releaseAt).getTime();
+    const updateCountdown = () => {
+      const diff = targetMs - Date.now();
+      if (diff <= 0) {
+        setCountdownText('00:00:00');
+        fetchResults();
+        return false;
+      }
+      const days = Math.floor(diff / 86_400_000);
+      const hours = Math.floor((diff % 86_400_000) / 3_600_000);
+      const mins = Math.floor((diff % 3_600_000) / 60_000);
+      const secs = Math.floor((diff % 60_000) / 1000);
+      const hms = [hours, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
+      setCountdownText(days > 0 ? `${days}d ${hms}` : hms);
+      return true;
+    };
+
+    if (!updateCountdown()) return;
+    const interval = setInterval(() => {
+      if (!updateCountdown()) clearInterval(interval);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resultData?.pending, resultData?.releaseAt]);
 
   const handleLogout = async () => {
     await logout();
@@ -176,6 +213,51 @@ export const ExamResultPage: React.FC = () => {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Home</span>
               </Link>
+            </div>
+          ) : resultData.pending ? (
+            <div className="rounded-2xl border border-[#263044] bg-[#151C2C] p-10 sm:p-12 text-center shadow-lg max-w-2xl mx-auto">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl border border-[#D4A373]/40 bg-[#D4A373]/10 flex items-center justify-center text-[#D4A373]">
+                <Clock className="w-7 h-7" />
+              </div>
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[.16em] text-[#D4A373] bg-[#D4A373]/10 px-3 py-1 rounded-full border border-[#D4A373]/30 mb-3">
+                Submission Recorded
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#F3F4F6]">
+                {exam.title || 'Examination Submitted'}
+              </h2>
+              <p className="text-sm text-[#9DA6B8] mt-2">
+                {resultData.message || 'Your responses have been recorded. Results will be published soon.'}
+              </p>
+
+              {resultData.releaseAt && countdownText && (
+                <div className="mt-6 inline-block rounded-xl border border-[#263044] bg-[#111724] px-6 py-4">
+                  <span className="block font-mono text-[10px] uppercase tracking-[.15em] text-[#8791A5]">
+                    Results Unlock In
+                  </span>
+                  <div className="font-mono text-2xl sm:text-3xl font-bold text-[#D4A373] mt-1 tracking-wider">
+                    {countdownText}
+                  </div>
+                  <span className="block font-mono text-[11px] text-[#8791A5] mt-1">
+                    Scheduled: {new Date(resultData.releaseAt).toLocaleString()}
+                  </span>
+                </div>
+              )}
+
+              {resultData.submittedAt && (
+                <p className="text-xs font-mono text-[#8791A5] mt-5">
+                  Submitted on {new Date(resultData.submittedAt).toLocaleString()}
+                </p>
+              )}
+
+              <div className="mt-6">
+                <Link
+                  to="/student"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#C85A32] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.14em] text-white hover:bg-[#B54E29] transition"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Return to Dashboard</span>
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="space-y-6">

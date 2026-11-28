@@ -163,6 +163,8 @@ model Exam {
   shuffleOptions    Boolean         @default(false) @map("shuffle_options")
   allowReview       Boolean         @default(true) @map("allow_review")
   showResultImmediately Boolean     @default(true) @map("show_result_immediately")
+  resultReleaseAt       DateTime?   @map("result_release_at")
+  resultDelayMinutes    Int?        @map("result_delay_minutes")
   integrityPolicy   Json?           @map("integrity_policy") // JSON config for integrity rules
   examEnvironment   ExamEnvironment @default(STANDARD_BROWSER) @map("exam_environment")
   scheduledStart    DateTime?       @map("scheduled_start")

@@ -23,6 +23,8 @@ export const createExamSchema = z.object({
   shuffleOptions: z.boolean().optional().default(false),
   allowReview: z.boolean().optional().default(true),
   showResultImmediately: z.boolean().optional().default(true),
+  resultReleaseAt: z.string().datetime().optional().nullable(),
+  resultDelayMinutes: z.number().int().min(1).optional().nullable(),
   integrityPolicy: z.any().optional().nullable(),
   examEnvironment: examEnvironmentEnum.optional().default('STANDARD_BROWSER'),
   scheduledStart: z.string().datetime().optional().nullable(),

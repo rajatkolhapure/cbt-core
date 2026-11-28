@@ -11,6 +11,7 @@ import DashboardPage from './pages/admin/DashboardPage';
 import QuestionBankPage from './pages/admin/QuestionBankPage';
 import DevQuestionImporterPage from './pages/dev/DevQuestionImporterPage';
 import ExamManagementPage from './pages/admin/ExamManagementPage';
+import ExamBuilderPage from './pages/admin/ExamBuilderPage';
 import StudentManagementPage from './pages/admin/StudentManagementPage';
 import ResultsAnalyticsPage from './pages/admin/ResultsAnalyticsPage';
 import IntegrityLogsPage from './pages/admin/IntegrityLogsPage';
@@ -49,6 +50,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="results" element={<ResultsAnalyticsPage />} />
           <Route path="integrity" element={<IntegrityLogsPage />} />
         </Route>
+        {/* Dedicated Full-Screen Admin Exam Builder */}
+        <Route path="/admin/exams/new" element={<ExamBuilderPage />} />
+        <Route path="/admin/exams/:id/edit" element={<ExamBuilderPage />} />
         {/* Dedicated Dev Workbench Route */}
         <Route path="/dev/importer" element={<DevQuestionImporterPage />} />
       </Route>
