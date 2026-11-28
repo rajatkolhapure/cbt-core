@@ -56,9 +56,6 @@ export const TestScoreGraph: React.FC<TestScoreGraphProps> = ({
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#0B0F17] border border-[#263044] text-[#D4A373] mb-4">
           <BarChart3 size={28} />
         </div>
-        <p className="font-mono text-[10px] uppercase tracking-[.2em] text-[#C85A32]">
-          // TELEMETRY &amp; PERFORMANCE OVERVIEW
-        </p>
         <h3 className="mt-2 text-xl font-bold tracking-tight text-[#F3F4F6]">
           No Attempted Test Results Yet
         </h3>

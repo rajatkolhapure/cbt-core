@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import prisma from '../config/database';
+import { normalizeChapterName } from '../utils/chapterNormalizer';
 
 /**
  * Returns the resolved absolute paths for the uploads and diagrams directories.
@@ -116,9 +117,23 @@ export async function copyDiagramAsset(
   const safeFilename = sanitizeFilename(targetFilename || sourcePath);
   const destinationPath = path.join(diagramsDir, safeFilename);
 
-  // If source and destination are the exact same path, no need to copy
+  // If source and destination are the exact same path, or destination already exists with same size, skip copy
   if (path.resolve(destinationPath) !== path.resolve(resolvedSource)) {
-    await fs.promises.copyFile(resolvedSource, destinationPath);
+    let skipCopy = false;
+    try {
+      if (fs.existsSync(destinationPath)) {
+        const destStat = fs.statSync(destinationPath);
+        const srcStat = fs.statSync(resolvedSource);
+        if (destStat.size === srcStat.size) {
+          skipCopy = true;
+        }
+      }
+    } catch {
+      // ignore stat error
+    }
+    if (!skipCopy) {
+      await fs.promises.copyFile(resolvedSource, destinationPath);
+    }
   }
 
   // Always return URL with forward slashes regardless of OS
@@ -277,9 +292,12 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
       // Priority:
       // a) Explicit chapter / topic name (item.chapter || item.topic || item.chapterName) within resolved subject
       // b) Valid chapterId passed in item if it belongs to this subject or is valid
-      const rawChapterName = String(
+      const rawChapterInput = String(
         item.chapter || item.topic || item.chapterName || ''
       ).trim();
+      const rawChapterName = rawChapterInput
+        ? normalizeChapterName(rawChapterInput, subject.name)
+        : '';
       let chapterId: string | null = null;
 
       if (rawChapterName) {
@@ -325,28 +343,55 @@ export async function importVerifiedQuestions(questions: any[]): Promise<ImportR
         throw new Error('Question text is missing or empty');
       }
 
-      // 5. Options Formatting (Verbatim preservation)
-      let options: string[] | null = null;
+      // 5. Options Formatting (Verbatim preservation + option diagrams)
+      let options: Array<string | { text: string; imageUrl: string }> | null = null;
       if (type !== 'NUMERICAL') {
+        let rawOptTexts: string[] = [];
+        let rawOptObjs: any[] = [];
+
         if (Array.isArray(item.latexOptions) && item.latexOptions.length > 0) {
-          options = item.latexOptions.map((opt: any) =>
+          rawOptObjs = item.latexOptions;
+          rawOptTexts = item.latexOptions.map((opt: any) =>
             typeof opt === 'string' ? opt : String(opt?.latex ?? opt?.text ?? '')
           );
         } else if (item.latexOptions && typeof item.latexOptions === 'object') {
-          options = Object.values(item.latexOptions).map((v: any) =>
+          rawOptObjs = Object.values(item.latexOptions);
+          rawOptTexts = rawOptObjs.map((v: any) =>
             typeof v === 'string' ? v : String(v?.latex ?? v?.text ?? '')
           );
         } else if (Array.isArray(item.options)) {
-          options = item.options.map((opt: any) =>
+          rawOptObjs = item.options;
+          rawOptTexts = item.options.map((opt: any) =>
             typeof opt === 'string' ? opt : String(opt?.text ?? opt?.latex ?? opt?.value ?? '')
           );
         } else if (item.options && typeof item.options === 'object') {
-          options = Object.values(item.options).map((v: any) =>
+          rawOptObjs = Object.values(item.options);
+          rawOptTexts = rawOptObjs.map((v: any) =>
             typeof v === 'string' ? v : String(v?.text ?? v?.latex ?? '')
           );
-        } else {
-          options = [];
         }
+
+        options = await Promise.all(
+          rawOptTexts.map(async (optText, idx) => {
+            const optObj = rawOptObjs[idx];
+            const optDiagCandidate =
+              (typeof optObj === 'object' && optObj !== null
+                ? optObj.imageUrl || optObj.diagramPath
+                : null) ||
+              item.optionDiagrams?.[idx] ||
+              item.optionDiagrams?.[String(idx + 1)] ||
+              (Array.isArray(item.latexOptions) ? item.latexOptions[idx]?.diagramPath : null) ||
+              null;
+
+            if (optDiagCandidate && typeof optDiagCandidate === 'string') {
+              const copiedOptUrl = await copyDiagramAsset(optDiagCandidate);
+              if (copiedOptUrl) {
+                return { text: optText, imageUrl: copiedOptUrl };
+              }
+            }
+            return optText;
+          })
+        );
       }
 
       // 6. Correct Answer Resolution

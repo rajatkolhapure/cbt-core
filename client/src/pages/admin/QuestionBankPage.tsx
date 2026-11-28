@@ -135,7 +135,13 @@ export const QuestionBankPage: React.FC = () => {
     setEditingQuestion(q);
     setFormType(q.type);
     setFormText(q.text);
-    setFormOptions(Array.isArray(q.options) ? q.options : ['', '', '', '']);
+    setFormOptions(
+      Array.isArray(q.options)
+        ? q.options.map((opt: any) =>
+            typeof opt === 'string' ? opt : String(opt?.text ?? opt?.latex ?? '')
+          )
+        : ['', '', '', '']
+    );
     setFormCorrectAnswer(q.correctAnswer);
     setFormMarks(q.marks);
     setFormNegativeMarks(q.negativeMarks);
@@ -378,7 +384,7 @@ export const QuestionBankPage: React.FC = () => {
                 .find((s) => s.id === selectedSubject)
                 ?.chapters?.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {c.name} ({c._count?.questions || 0})
                   </option>
                 ))}
             </select>
@@ -575,29 +581,49 @@ export const QuestionBankPage: React.FC = () => {
               {/* Options display */}
               {q.options && Array.isArray(q.options) && q.options.length > 0 && (
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {q.options.map((opt: string, optIdx: number) => {
+                  {q.options.map((opt: any, optIdx: number) => {
                     const isCorrect =
                       q.type === 'SINGLE_CHOICE'
                         ? Number(q.correctAnswer) === optIdx
                         : Array.isArray(q.correctAnswer) && q.correctAnswer.includes(optIdx);
+                    const optText =
+                      typeof opt === 'string'
+                        ? opt
+                        : String(opt?.text ?? opt?.latex ?? opt?.value ?? '');
+                    const optImageUrl =
+                      typeof opt === 'object' && opt !== null
+                        ? opt.imageUrl || opt.diagramUrl || null
+                        : null;
 
                     return (
                       <div
                         key={optIdx}
-                        className={`p-2.5 rounded text-xs flex items-start gap-2 border ${
+                        className={`p-2.5 rounded text-xs flex flex-col gap-2 border ${
                           isCorrect
                             ? 'bg-emerald-50 border-emerald-300 text-emerald-950 font-medium'
                             : 'bg-slate-50 border-slate-200 text-slate-700'
                         }`}
                       >
-                        <span className="font-mono font-bold shrink-0">
-                          ({String.fromCharCode(65 + optIdx)})
-                        </span>
-                        <div className="flex-1">
-                          <MathRenderer content={opt} />
+                        <div className="flex items-start gap-2">
+                          <span className="font-mono font-bold shrink-0">
+                            ({String.fromCharCode(65 + optIdx)})
+                          </span>
+                          <div className="flex-1">
+                            <MathRenderer content={optText} />
+                          </div>
+                          {isCorrect && (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          )}
                         </div>
-                        {isCorrect && (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        {optImageUrl && (
+                          <div className="flex justify-center bg-white p-1.5 rounded border border-slate-200">
+                            <img
+                              src={optImageUrl}
+                              alt={`Option ${String.fromCharCode(65 + optIdx)} diagram`}
+                              className="max-h-36 max-w-full object-contain rounded"
+                              loading="lazy"
+                            />
+                          </div>
                         )}
                       </div>
                     );

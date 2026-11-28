@@ -153,7 +153,8 @@ export const QuestionImportPage: React.FC = () => {
   const normalizeOptionText = (opt: any): string => {
     if (typeof opt === 'string') return opt;
     if (opt && typeof opt === 'object') {
-      return opt.latex || opt.text || opt.value || JSON.stringify(opt);
+      const candidate = opt.latex ?? opt.text ?? opt.value;
+      return candidate !== undefined && candidate !== null ? String(candidate) : '';
     }
     return opt != null ? String(opt) : '';
   };

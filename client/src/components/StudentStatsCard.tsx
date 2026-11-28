@@ -12,7 +12,7 @@ interface SingleCardProps {
   icon: LucideIcon;
   label: string;
   value: string | number;
-  trend: string;
+  trend?: string;
   tone?: 'muted' | 'good' | 'bad';
   emptyMessage?: string;
   topBorderClass: string;
@@ -45,9 +45,11 @@ function StatItem({
         <div className={`grid size-9 place-items-center rounded-lg ${iconPillClass}`}>
           <Icon size={17} />
         </div>
-        <span className={`font-mono text-[10px] uppercase tracking-wider ${trendColor}`}>
-          {trend}
-        </span>
+        {trend && (
+          <span className={`font-mono text-[10px] uppercase tracking-wider ${trendColor}`}>
+            {trend}
+          </span>
+        )}
       </div>
       <p className="mt-3 text-3xl font-bold tracking-tight text-[#F3F4F6] font-sans">
         {value}
@@ -108,7 +110,6 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={FileText}
         label="ASSIGNED TESTS"
         value={assignedDisplay}
-        trend="LIVE DB SYNC"
         topBorderClass="border-t-2 border-[#D4A373]"
         iconPillClass="bg-[#D4A373]/10 text-[#D4A373]"
         emptyMessage={stats.assignedTestsCount === 0 ? 'No papers currently assigned' : undefined}
@@ -119,7 +120,7 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={BookOpen}
         label="TESTS ATTEMPTED"
         value={stats.attemptedTestsCount}
-        trend={stats.attemptedTestsCount > 0 ? `↑ ${stats.attemptedTestsCount} COMPLETED` : 'PENDING START'}
+        trend={stats.attemptedTestsCount > 0 ? `↑ ${stats.attemptedTestsCount} COMPLETED` : undefined}
         tone={stats.attemptedTestsCount > 0 ? 'good' : 'muted'}
         topBorderClass="border-t-2 border-[#38BDF8]"
         iconPillClass="bg-[#38BDF8]/10 text-[#38BDF8]"
@@ -131,7 +132,7 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={Target}
         label="AVG. ACCURACY"
         value={accuracyDisplay}
-        trend={stats.accuracy >= 75 ? '↑ HIGH MASTERY' : stats.accuracy >= 40 ? '• NOMINAL' : 'CALIBRATING'}
+        trend={stats.accuracy >= 75 ? '↑ HIGH MASTERY' : stats.accuracy >= 40 ? '• NOMINAL' : undefined}
         tone={isAccuracyGood ? 'good' : stats.accuracy > 0 ? 'bad' : 'muted'}
         topBorderClass={isAccuracyGood ? 'border-t-2 border-[#10B981]' : 'border-t-2 border-amber-500/80'}
         iconPillClass={isAccuracyGood ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}
@@ -142,7 +143,6 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={Crosshair}
         label="QUESTIONS PRACTICED"
         value={stats.questionsPracticedCount}
-        trend="AUTHENTICATED CBT"
         topBorderClass="border-t-2 border-[#C85A32]"
         iconPillClass="bg-[#C85A32]/10 text-[#C85A32]"
       />

@@ -232,7 +232,8 @@ export const DevQuestionImporterPage: React.FC = () => {
   const normalizeOptionText = (val: any): string => {
     if (typeof val === 'string') return val;
     if (val && typeof val === 'object') {
-      return val.latex || val.text || val.value || JSON.stringify(val);
+      const candidate = val.latex ?? val.text ?? val.value;
+      return candidate !== undefined && candidate !== null ? String(candidate) : '';
     }
     return String(val ?? '');
   };
@@ -791,6 +792,8 @@ export const DevQuestionImporterPage: React.FC = () => {
           explanation: cleanedExplanation,
           diagramPath: q.hasDiagram ? (q.diagramPath || undefined) : undefined,
           hasDiagram: Boolean(q.hasDiagram),
+          optionDiagrams: q.optionDiagrams,
+          latexOptions: q.latexOptions,
         };
       });
 

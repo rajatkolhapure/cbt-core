@@ -32,6 +32,7 @@ export interface Chapter {
   id: string;
   name: string;
   subjectId: string;
+  _count?: { questions: number };
 }
 
 export interface Question {

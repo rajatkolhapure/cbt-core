@@ -1,5 +1,6 @@
 import prisma from '../config/database';
 import { AppError } from '../middleware/error.middleware';
+import { normalizeChapterName } from '../utils/chapterNormalizer';
 import type {
   CreateQuestionInput,
   UpdateQuestionInput,
@@ -201,13 +202,14 @@ export class QuestionService {
 
         let chapterId: string | null = null;
         if (item.chapter) {
+          const canonicalChapter = normalizeChapterName(item.chapter, subject.name) || item.chapter;
           let chapter = subject.chapters.find(
-            (c) => c.name.toLowerCase() === item.chapter!.toLowerCase()
+            (c) => c.name.toLowerCase() === canonicalChapter.toLowerCase()
           );
           if (!chapter) {
             chapter = await prisma.chapter.create({
               data: {
-                name: item.chapter,
+                name: canonicalChapter,
                 subjectId: subject.id,
               },
             });
@@ -268,9 +270,14 @@ export class QuestionService {
       include: {
         chapters: {
           orderBy: { name: 'asc' },
+          include: {
+            _count: {
+              select: { questions: { where: { isActive: true } } },
+            },
+          },
         },
         _count: {
-          select: { questions: true },
+          select: { questions: { where: { isActive: true } } },
         },
       },
       orderBy: { order: 'asc' },

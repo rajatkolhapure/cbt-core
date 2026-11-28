@@ -207,6 +207,9 @@ export const ExamManagementPage: React.FC = () => {
       await api.delete(`/exams/${id}`);
       fetchExams();
     } catch (err: any) {
+      if (err.response?.status === 404) {
+        fetchExams();
+      }
       alert(err.response?.data?.error || 'Failed to delete examination');
     }
   };

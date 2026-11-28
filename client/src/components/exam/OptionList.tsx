@@ -1,8 +1,12 @@
 import React from 'react';
 import MathRenderer from '../common/MathRenderer';
 
+type OptionValue =
+  | string
+  | { text?: string; latex?: string; value?: string; imageUrl?: string; diagramUrl?: string };
+
 interface OptionListProps {
-  options: string[];
+  options: OptionValue[];
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   selectedOptions?: number[] | null;
   onSelectOption: (optionIndex: number) => void;
@@ -35,6 +39,14 @@ export const OptionList: React.FC<OptionListProps> = ({
         {options.map((option, idx) => {
           const isSelected = currentSelected.includes(idx);
           const label = String.fromCharCode(65 + idx);
+          const optionText =
+            typeof option === 'string'
+              ? option
+              : String(option?.text ?? option?.latex ?? option?.value ?? '');
+          const optionImageUrl =
+            typeof option === 'object' && option !== null
+              ? option.imageUrl || option.diagramUrl || null
+              : null;
 
           return (
             <button
@@ -62,9 +74,19 @@ export const OptionList: React.FC<OptionListProps> = ({
 
               {/* Option Content */}
               <div
-                className={`min-w-0 flex-1 ${fontSizeClass} leading-relaxed break-words overflow-visible pt-0.5`}
+                className={`min-w-0 flex-1 ${fontSizeClass} leading-relaxed break-words overflow-visible pt-0.5 space-y-2`}
               >
-                <MathRenderer content={option} />
+                <MathRenderer content={optionText} />
+                {optionImageUrl && (
+                  <div className="bg-white p-1.5 rounded border border-[#DCD6CD] inline-block">
+                    <img
+                      src={optionImageUrl}
+                      alt={`Option ${label} diagram`}
+                      className="max-h-40 max-w-full object-contain rounded"
+                      loading="lazy"
+                    />
+                  </div>
+                )}
               </div>
             </button>
           );

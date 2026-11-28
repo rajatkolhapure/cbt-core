@@ -278,7 +278,11 @@ export class ExamService {
       throw new AppError(404, 'Exam not found');
     }
 
-    return prisma.exam.delete({ where: { id } });
+    return prisma.$transaction(async (tx) => {
+      // Attempts (and their answers referencing examQuestions) lack onDelete: Cascade on Exam
+      await tx.attempt.deleteMany({ where: { examId: id } });
+      return tx.exam.delete({ where: { id } });
+    });
   }
 
   async togglePublish(id: string) {
