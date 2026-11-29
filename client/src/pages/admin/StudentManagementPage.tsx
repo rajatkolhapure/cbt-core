@@ -123,7 +123,7 @@ export const StudentManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               setBulkText('');
@@ -164,9 +164,45 @@ export const StudentManagementPage: React.FC = () => {
         </form>
       </div>
 
-      {/* Students Table */}
+      {/* Students Table & Mobile Cards */}
       <div className="bg-white rounded-lg border border-gray-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="sm:hidden divide-y divide-gray-100">
+          {isLoading ? (
+            <div className="py-8 text-center text-xs text-gray-500">Loading candidates...</div>
+          ) : students.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-500">No candidates found.</div>
+          ) : (
+            students.map((stu) => (
+              <div key={stu.id} className="p-4 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 truncate">{stu.name}</div>
+                    <div className="font-mono text-[11px] text-slate-600 truncate">{stu.email}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleViewProfile(stu.id)}
+                    className="shrink-0 px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded font-semibold"
+                  >
+                    View Profile
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono font-semibold text-[11px]">
+                    {stu._count?.examAssignments || 0} Assigned
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-semibold text-[11px]">
+                    {stu._count?.attempts || 0} Attempts
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div tabIndex={0} role="region" aria-label="Enrolled candidates" className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-gray-200 text-slate-600 uppercase tracking-wider font-semibold text-[11px]">

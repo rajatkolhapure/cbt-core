@@ -387,7 +387,7 @@ export const LiveMonitoringPage: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64 font-mono text-xs text-[#1C1D21]">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div className="w-4 h-4 border-2 border-[#1C1D21] border-t-transparent animate-spin" />
           <span>&gt; CONNECTING TO LIVE PROCTORING TELEMETRY BUS...</span>
         </div>
@@ -398,8 +398,8 @@ export const LiveMonitoringPage: React.FC = () => {
   return (
     <div className="space-y-4 font-sans select-none">
       {/* ── Top Command Bar ──────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between border-b border-[#1C1D21] pb-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-[#1C1D21] pb-3 gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {mode === 'personal' && (
             <button
               onClick={handleBackToOverview}
@@ -408,7 +408,7 @@ export const LiveMonitoringPage: React.FC = () => {
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <div className="w-7 h-7 bg-[#1A2B4C] text-[#C88A2D] border border-[#1C1D21] flex items-center justify-center shadow-xs">
               <Radio className="w-4 h-4 text-[#C88A2D] animate-pulse" />
             </div>
@@ -420,7 +420,7 @@ export const LiveMonitoringPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Mode Toggle */}
           <div className="flex border border-[#1C1D21] bg-[#F4EFEA] p-0.5 shadow-xs">
             <button
@@ -685,7 +685,7 @@ export const LiveMonitoringPage: React.FC = () => {
             </div>
           ) : isDetailsLoading && !candidateDetails ? (
             <div className="flex items-center justify-center h-64 bg-white border border-[#1C1D21] shadow-tactile font-mono text-xs text-[#1C1D21]">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <div className="w-4 h-4 border-2 border-[#1C1D21] border-t-transparent animate-spin" />
                 <span>&gt; STREAMING CANDIDATE TELEMETRY &amp; EVENT LOGS...</span>
               </div>

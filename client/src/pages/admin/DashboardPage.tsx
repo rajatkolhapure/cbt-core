@@ -52,7 +52,7 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/questions?action=new"
             className="inline-flex items-center gap-1.5 bg-[#121F38] hover:bg-[#1E2E4A] text-[#C88A2D] hover:text-[#FBF9F5] text-xs font-mono px-3 py-2 border border-[#2E323B] transition-all duration-160 ease-out btn-tactile cursor-pointer shadow-xs"
@@ -140,16 +140,16 @@ export const DashboardPage: React.FC = () => {
               recentAttempts.map((att: any) => (
                 <div
                   key={att.id}
-                  className="p-3.5 hover:bg-[#F4EFEA] dark:hover:bg-[#21262D] transition-colors duration-160 ease-out flex items-center justify-between text-xs cursor-pointer"
+                  className="p-3.5 hover:bg-[#F4EFEA] dark:hover:bg-[#21262D] transition-colors duration-160 ease-out flex items-center justify-between gap-3 text-xs cursor-pointer"
                 >
-                  <div>
-                    <div className="font-semibold text-slate-900 dark:text-[#FBF9F5]">{att.user?.name}</div>
-                    <div className="text-slate-500 text-[11px] mt-0.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-slate-900 dark:text-[#FBF9F5] truncate">{att.user?.name}</div>
+                    <div className="text-slate-500 text-[11px] mt-0.5 truncate">
                       {att.exam?.title} • <span className="font-mono">{att.user?.email || 'No ID'}</span>
                     </div>
                   </div>
 
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${
                         att.state === 'SUBMITTED' || att.state === 'EVALUATED'

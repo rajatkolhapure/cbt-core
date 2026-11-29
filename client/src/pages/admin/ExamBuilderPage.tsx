@@ -75,6 +75,8 @@ export const ExamBuilderPage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<BuilderTab>('CURATOR');
+  const [mobileCuratorPane, setMobileCuratorPane] = useState<'SECTIONS' | 'QUESTIONS' | 'QUEUE'>('QUESTIONS');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   // Auxiliary data
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -460,7 +462,7 @@ export const ExamBuilderPage: React.FC = () => {
 
   if (isInitialLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#FBF9F5] dark:bg-[#0E1117] text-[#1C1D21] dark:text-[#E6E8EC]">
+      <div className="h-dvh flex items-center justify-center bg-[#FBF9F5] dark:bg-[#0E1117] text-[#1C1D21] dark:text-[#E6E8EC]">
         <div className="text-center space-y-3">
           <div className="w-8 h-8 border-2 border-[#1A2B4C] dark:border-[#C88A2D] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="font-mono text-xs uppercase tracking-wider text-[#575A65] dark:text-[#8E929E]">
@@ -472,20 +474,21 @@ export const ExamBuilderPage: React.FC = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#FBF9F5] dark:bg-[#0E1117] text-[#1C1D21] dark:text-[#E6E8EC] font-sans">
+    <div className="h-dvh flex flex-col overflow-hidden bg-[#FBF9F5] dark:bg-[#0E1117] text-[#1C1D21] dark:text-[#E6E8EC] font-sans">
       {/* Top Instrument Header */}
-      <header className="bg-[#1A2B4C] text-[#FBF9F5] border-b border-[#1C1D21] px-4 lg:px-6 h-16 shrink-0 flex items-center justify-between gap-4 shadow-tactile z-20">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+      <header className="bg-[#1A2B4C] text-[#FBF9F5] border-b border-[#1C1D21] px-3 sm:px-4 lg:px-6 py-2 sm:py-0 min-h-16 shrink-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 shadow-tactile z-20">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate('/admin/exams')}
-            className="inline-flex items-center gap-1.5 bg-[#121F38] hover:bg-[#1E2E4A] text-[#C88A2D] hover:text-white text-xs font-mono px-3 py-1.5 border border-[#2E323B] btn-tactile shrink-0"
+            aria-label="Back to Exams"
+            className="inline-flex items-center justify-center gap-1.5 min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 bg-[#121F38] hover:bg-[#1E2E4A] text-[#C88A2D] hover:text-white text-xs font-mono px-2.5 sm:px-3 py-1.5 border border-[#2E323B] btn-tactile shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">EXAMS</span>
           </button>
 
-          <div className="min-w-0 flex-1 max-w-md">
+          <div className="hidden sm:block min-w-0 flex-1 max-w-md">
             <label htmlFor="header-exam-title" className="sr-only">
               Exam Title
             </label>
@@ -497,6 +500,13 @@ export const ExamBuilderPage: React.FC = () => {
               placeholder="Enter Examination Title..."
               className="w-full bg-[#121F38] border border-[#2E323B] focus:border-[#C88A2D] focus:outline-none px-3 py-1.5 text-sm font-serif font-bold text-white placeholder-[#8E929E]"
             />
+          </div>
+
+          {/* Mobile compact blueprint readout */}
+          <div className="flex sm:hidden items-center gap-2 font-mono text-[11px] bg-[#121F38] border border-[#2E323B] px-2.5 py-1.5 truncate">
+            <span className="text-[#C88A2D] font-bold">{totalQuestionsCount} Qs</span>
+            <span className="text-[#8E929E]">·</span>
+            <span className="text-white font-bold">{totalMarks}m</span>
           </div>
 
           {!isEditing && (
@@ -556,53 +566,72 @@ export const ExamBuilderPage: React.FC = () => {
             type="button"
             disabled={isSaving}
             onClick={() => handleSave(false)}
-            className="inline-flex items-center gap-1.5 bg-[#121F38] hover:bg-[#1E2E4A] text-white text-xs font-mono px-3 py-1.5 border border-[#2E323B] btn-tactile"
+            className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 bg-[#121F38] hover:bg-[#1E2E4A] text-white text-xs font-mono px-2.5 sm:px-3 py-1.5 border border-[#2E323B] btn-tactile"
           >
-            <Save className="w-3.5 h-3.5 text-[#C88A2D]" />
-            <span>{isEditing ? 'SAVE' : 'SAVE DRAFT'}</span>
+            <Save className="w-3.5 h-3.5 text-[#C88A2D]" aria-hidden="true" />
+            <span className="sm:hidden">SAVE</span>
+            <span className="hidden sm:inline">{isEditing ? 'SAVE' : 'SAVE DRAFT'}</span>
           </button>
           <button
             type="button"
             disabled={isSaving}
             onClick={() => handleSave(true)}
-            className="inline-flex items-center gap-1.5 bg-[#C88A2D] hover:bg-[#B87D24] text-[#1C1D21] text-xs font-mono font-bold px-3.5 py-1.5 border border-[#1C1D21] btn-tactile"
+            className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 bg-[#C88A2D] hover:bg-[#B87D24] text-[#1C1D21] text-xs font-mono font-bold px-3 sm:px-3.5 py-1.5 border border-[#1C1D21] btn-tactile"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>{isEditing && isPublished ? 'UPDATE LIVE' : 'SAVE & PUBLISH'}</span>
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="sm:hidden">{isEditing && isPublished ? 'UPDATE' : 'PUBLISH'}</span>
+            <span className="hidden sm:inline">{isEditing && isPublished ? 'UPDATE LIVE' : 'SAVE & PUBLISH'}</span>
           </button>
+        </div>
+
+        {/* Mobile Title Input Row */}
+        <div className="w-full sm:hidden">
+          <label htmlFor="mobile-header-exam-title" className="sr-only">
+            Exam Title
+          </label>
+          <input
+            id="mobile-header-exam-title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Enter Examination Title..."
+            className="w-full bg-[#121F38] border border-[#2E323B] focus:border-[#C88A2D] focus:outline-none px-3 py-2 text-sm font-serif font-bold text-white placeholder-[#8E929E]"
+          />
         </div>
       </header>
 
       {/* Secondary Mode Switcher + Error Banner */}
-      <div className="bg-white dark:bg-[#161B22] border-b border-[#DCD6CD] dark:border-[#2E323B] px-4 lg:px-6 py-2 shrink-0 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2" role="tablist" aria-label="Exam Builder Views">
+      <div className="bg-white dark:bg-[#161B22] border-b border-[#DCD6CD] dark:border-[#2E323B] px-3 sm:px-4 lg:px-6 py-2 shrink-0 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto" role="tablist" aria-label="Exam Builder Views">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'CURATOR'}
             onClick={() => setActiveTab('CURATOR')}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider border transition cursor-pointer shrink-0 ${
               activeTab === 'CURATOR'
                 ? 'bg-[#1A2B4C] text-white border-[#1C1D21] font-bold'
                 : 'bg-[#F4EFEA] dark:bg-[#21262D] text-[#575A65] dark:text-[#8E929E] border-[#DCD6CD] dark:border-[#2E323B] hover:text-[#1C1D21] dark:hover:text-white'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 text-[#C88A2D]" />
-            <span>1. Sections & Question Curator</span>
+            <Layers className="w-3.5 h-3.5 text-[#C88A2D]" aria-hidden="true" />
+            <span className="sm:hidden">1. Curator</span>
+            <span className="hidden sm:inline">1. Sections & Question Curator</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'SETTINGS'}
             onClick={() => setActiveTab('SETTINGS')}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 text-xs font-mono uppercase tracking-wider border transition cursor-pointer shrink-0 ${
               activeTab === 'SETTINGS'
                 ? 'bg-[#1A2B4C] text-white border-[#1C1D21] font-bold'
                 : 'bg-[#F4EFEA] dark:bg-[#21262D] text-[#575A65] dark:text-[#8E929E] border-[#DCD6CD] dark:border-[#2E323B] hover:text-[#1C1D21] dark:hover:text-white'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5 text-[#C88A2D]" />
-            <span>2. Settings, Shuffling & Result Policy</span>
+            <Sliders className="w-3.5 h-3.5 text-[#C88A2D]" aria-hidden="true" />
+            <span className="sm:hidden">2. Settings & Policy</span>
+            <span className="hidden sm:inline">2. Settings, Shuffling & Result Policy</span>
           </button>
         </div>
 
@@ -648,8 +677,59 @@ export const ExamBuilderPage: React.FC = () => {
       {/* MAIN WORKSPACE */}
       {activeTab === 'CURATOR' ? (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+          {/* Mobile 3-Pane Switcher */}
+          <div
+            className="lg:hidden grid grid-cols-3 border-b border-[#DCD6CD] dark:border-[#2E323B] bg-[#F4EFEA] dark:bg-[#1D2026] shrink-0 font-mono text-[11px]"
+            role="tablist"
+            aria-label="Curator Panels"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileCuratorPane === 'SECTIONS'}
+              onClick={() => setMobileCuratorPane('SECTIONS')}
+              className={`min-h-11 px-2 py-2 font-bold uppercase tracking-wider border-r border-[#DCD6CD] dark:border-[#2E323B] transition cursor-pointer ${
+                mobileCuratorPane === 'SECTIONS'
+                  ? 'bg-[#1A2B4C] text-white'
+                  : 'text-[#575A65] dark:text-[#8E929E]'
+              }`}
+            >
+              Sections ({sections.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileCuratorPane === 'QUESTIONS'}
+              onClick={() => setMobileCuratorPane('QUESTIONS')}
+              className={`min-h-11 px-2 py-2 font-bold uppercase tracking-wider border-r border-[#DCD6CD] dark:border-[#2E323B] transition cursor-pointer ${
+                mobileCuratorPane === 'QUESTIONS'
+                  ? 'bg-[#1A2B4C] text-white'
+                  : 'text-[#575A65] dark:text-[#8E929E]'
+              }`}
+            >
+              Questions ({pagination.total})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileCuratorPane === 'QUEUE'}
+              onClick={() => setMobileCuratorPane('QUEUE')}
+              className={`min-h-11 px-2 py-2 font-bold uppercase tracking-wider transition cursor-pointer ${
+                mobileCuratorPane === 'QUEUE'
+                  ? 'bg-[#1A2B4C] text-white'
+                  : 'text-[#575A65] dark:text-[#8E929E]'
+              }`}
+            >
+              Queue ({activeSection?.selectedQuestions.length || 0})
+            </button>
+          </div>
+
           {/* LEFT RAIL: Sections */}
-          <aside className="w-full lg:w-72 shrink-0 bg-white dark:bg-[#161B22] border-b lg:border-b-0 lg:border-r border-[#DCD6CD] dark:border-[#2E323B] flex flex-col overflow-hidden">
+          <aside
+            className={`${
+              mobileCuratorPane === 'SECTIONS' ? 'flex flex-1 min-h-0' : 'hidden'
+            } lg:flex w-full lg:w-72 shrink-0 bg-white dark:bg-[#161B22] border-b lg:border-b-0 lg:border-r border-[#DCD6CD] dark:border-[#2E323B] flex-col overflow-hidden`}
+          >
             <div className="p-3 border-b border-[#DCD6CD] dark:border-[#2E323B] flex items-center justify-between bg-[#F4EFEA] dark:bg-[#1D2026]">
               <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider">
                 Subject Sections ({sections.length})
@@ -817,13 +897,47 @@ export const ExamBuilderPage: React.FC = () => {
           </aside>
 
           {/* CENTER PANE: Rich Question Browser & Topic Picker */}
-          <section className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#FBF9F5] dark:bg-[#0E1117]">
+          <section
+            className={`${
+              mobileCuratorPane === 'QUESTIONS' ? 'flex' : 'hidden'
+            } lg:flex flex-1 min-w-0 min-h-0 flex-col overflow-hidden bg-[#FBF9F5] dark:bg-[#0E1117]`}
+          >
             {/* Filter Toolbar */}
-            <search className="p-3 bg-white dark:bg-[#161B22] border-b border-[#DCD6CD] dark:border-[#2E323B] space-y-2.5 shrink-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
-                {/* Search */}
-                <div className="lg:col-span-2 relative">
-                  <Search className="w-3.5 h-3.5 text-[#8E929E] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <search className="p-2.5 sm:p-3 bg-white dark:bg-[#161B22] border-b border-[#DCD6CD] dark:border-[#2E323B] space-y-2 shrink-0">
+              <div className="flex items-center gap-2 sm:hidden">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-[#8E929E] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search questions..."
+                    aria-label="Search questions"
+                    className="w-full pl-8 pr-3 py-2 border border-[#DCD6CD] dark:border-[#2E323B] bg-[#FBF9F5] dark:bg-[#0E1117] text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileFilters((v) => !v)}
+                  aria-expanded={showMobileFilters}
+                  className={`min-h-9 px-3 py-1.5 text-xs font-mono font-bold border shrink-0 cursor-pointer ${
+                    showMobileFilters || chapterFilter || typeFilter || difficultyFilter
+                      ? 'bg-[#1A2B4C] text-white border-[#1C1D21]'
+                      : 'bg-[#F4EFEA] dark:bg-[#21262D] text-[#1C1D21] dark:text-[#E6E8EC] border-[#DCD6CD] dark:border-[#2E323B]'
+                  }`}
+                >
+                  Filters
+                </button>
+              </div>
+
+              <div
+                className={`${
+                  showMobileFilters ? 'grid' : 'hidden'
+                } sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs`}
+              >
+                {/* Search (desktop/tablet) */}
+                <div className="hidden sm:block lg:col-span-2 relative">
+                  <Search className="w-3.5 h-3.5 text-[#8E929E] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -1102,7 +1216,11 @@ export const ExamBuilderPage: React.FC = () => {
           </section>
 
           {/* RIGHT RAIL: Selected Questions Queue */}
-          <aside className="w-full lg:w-80 shrink-0 bg-white dark:bg-[#161B22] border-t lg:border-t-0 lg:border-l border-[#DCD6CD] dark:border-[#2E323B] flex flex-col overflow-hidden">
+          <aside
+            className={`${
+              mobileCuratorPane === 'QUEUE' ? 'flex flex-1 min-h-0' : 'hidden'
+            } lg:flex w-full lg:w-80 shrink-0 bg-white dark:bg-[#161B22] border-t lg:border-t-0 lg:border-l border-[#DCD6CD] dark:border-[#2E323B] flex-col overflow-hidden`}
+          >
             <div className="p-3 border-b border-[#DCD6CD] dark:border-[#2E323B] flex items-center justify-between bg-[#F4EFEA] dark:bg-[#1D2026]">
               <div>
                 <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider">
@@ -1183,16 +1301,16 @@ export const ExamBuilderPage: React.FC = () => {
         </div>
       ) : (
         /* TAB 2: Settings, Shuffling & Result Policy */
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSave();
             }}
-            className="max-w-4xl mx-auto space-y-6 text-xs"
+            className="max-w-4xl mx-auto space-y-5 sm:space-y-6 text-xs"
           >
             {/* Basic Details */}
-            <fieldset className="bg-white dark:bg-[#161B22] border border-[#DCD6CD] dark:border-[#2E323B] p-5 shadow-tactile space-y-4">
+            <fieldset className="bg-white dark:bg-[#161B22] border border-[#DCD6CD] dark:border-[#2E323B] p-3.5 sm:p-5 shadow-tactile space-y-4">
               <legend className="font-mono text-xs font-bold uppercase tracking-wider px-2 bg-[#1A2B4C] text-white">
                 General Examination Parameters
               </legend>
@@ -1403,7 +1521,7 @@ export const ExamBuilderPage: React.FC = () => {
                     type="datetime-local"
                     value={resultReleaseAt}
                     onChange={(e) => setResultReleaseAt(e.target.value)}
-                    className="px-3 py-1.5 border border-[#DCD6CD] dark:border-[#2E323B] bg-white dark:bg-[#161B22] font-mono"
+                    className="w-full sm:w-auto px-3 py-1.5 border border-[#DCD6CD] dark:border-[#2E323B] bg-white dark:bg-[#161B22] font-mono"
                   />
                 </div>
               )}

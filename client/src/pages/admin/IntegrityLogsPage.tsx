@@ -40,7 +40,7 @@ export const IntegrityLogsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <select
             value={eventTypeFilter}
             onChange={(e) => setEventTypeFilter(e.target.value)}
@@ -60,9 +60,53 @@ export const IntegrityLogsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Events Log Table */}
+      {/* Events Log Table & Mobile Cards */}
       <div className="bg-white rounded-lg border border-gray-200 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="sm:hidden divide-y divide-gray-100">
+          {isLoading ? (
+            <div className="py-8 text-center text-xs text-gray-500">Loading audit trail...</div>
+          ) : events.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-500">No integrity events recorded.</div>
+          ) : (
+            events.map((evt) => (
+              <div key={evt.id} className="p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border ${
+                      evt.eventType.includes('EXIT') || evt.eventType.includes('BLUR') || evt.eventType.includes('COPY')
+                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                        : evt.eventType.includes('SUBMITTED')
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {evt.eventType}
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {new Date(evt.timestamp).toLocaleString()}
+                  </span>
+                </div>
+                <div className="font-semibold text-slate-900">
+                  {evt.user?.name || 'Unknown'}{' '}
+                  <span className="font-mono font-normal text-[11px] text-slate-500">
+                    ({evt.user?.email || 'N/A'})
+                  </span>
+                </div>
+                <div className="text-slate-700 font-medium">
+                  {evt.attempt?.exam?.title || 'Examination Test'}
+                </div>
+                <div className="font-mono text-[10px] text-slate-500 break-all">
+                  IP: {evt.ipAddress || '127.0.0.1'}
+                  {evt.details ? ` • ${JSON.stringify(evt.details)}` : ''}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div tabIndex={0} role="region" aria-label="Integrity audit trail" className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-gray-200 text-slate-600 uppercase tracking-wider font-semibold text-[11px]">
