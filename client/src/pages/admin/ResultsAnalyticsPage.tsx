@@ -88,7 +88,7 @@ export const ResultsAnalyticsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="w-64">
+        <div className="w-full sm:w-64">
           <select
             value={selectedExamId}
             onChange={(e) => setSelectedExamId(e.target.value)}
@@ -161,7 +161,45 @@ export const ResultsAnalyticsPage: React.FC = () => {
           </h3>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="sm:hidden divide-y divide-gray-100">
+          {attempts.length === 0 ? (
+            <div className="py-8 text-center text-xs text-gray-500">
+              No completed exam attempts found.
+            </div>
+          ) : (
+            attempts.map((att: any) => (
+              <div key={att.id} className="p-4 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 truncate">{att.user?.name}</div>
+                    <div className="font-mono text-[11px] text-slate-500 truncate">
+                      {att.user?.email || 'N/A'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenReview(att.id)}
+                    className="shrink-0 px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded font-semibold"
+                  >
+                    Inspect Paper
+                  </button>
+                </div>
+                <div className="text-slate-600 truncate">{att.exam?.title}</div>
+                <div className="flex items-center gap-3 font-mono text-[11px]">
+                  <span className="font-bold text-emerald-700">
+                    {att.marksObtained ?? 0} / {att.exam?.totalMarks}
+                  </span>
+                  <span className="text-slate-700 font-semibold">
+                    {Math.round((((att.marksObtained ?? 0) / (att.exam?.totalMarks || 1)) * 100) * 10) / 10}%
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div tabIndex={0} role="region" aria-label="Completed submissions" className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-gray-200 text-slate-600 uppercase tracking-wider font-semibold text-[11px]">
@@ -210,9 +248,9 @@ export const ResultsAnalyticsPage: React.FC = () => {
 
       {/* DETAILED QUESTION-BY-QUESTION REVIEW DRAWER */}
       {selectedReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-lg border border-slate-200 shadow-xl max-w-4xl w-full max-h-[90dvh] flex flex-col">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-gray-200 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Paper Inspection: {selectedReview.examTitle}

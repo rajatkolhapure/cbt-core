@@ -216,7 +216,7 @@ export const ExamManagementPage: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 shrink-0 border-t md:border-t-0 border-[#DCD6CD] dark:border-[#2E323B] pt-3 md:pt-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 border-t md:border-t-0 border-[#DCD6CD] dark:border-[#2E323B] pt-3 md:pt-0">
                 <button
                   type="button"
                   onClick={() => handleTogglePublish(exam.id)}

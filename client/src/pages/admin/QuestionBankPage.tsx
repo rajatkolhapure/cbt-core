@@ -353,15 +353,15 @@ export const QuestionBankPage: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-3.5 rounded-lg border border-gray-200 shadow-xs flex flex-wrap items-center gap-3">
-        <div className="w-48">
+      <div className="bg-white p-3.5 rounded-lg border border-gray-200 shadow-xs flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="w-full sm:w-48">
           <select
             value={selectedSubject}
             onChange={(e) => {
               setSelectedSubject(e.target.value);
               setSelectedChapter('');
             }}
-            className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            className="w-full text-xs border border-gray-300 rounded px-2.5 py-2 sm:py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
           >
             <option value="">All Subjects</option>
             {subjects.map((s) => (
@@ -373,11 +373,11 @@ export const QuestionBankPage: React.FC = () => {
         </div>
 
         {selectedSubject && (
-          <div className="w-48">
+          <div className="w-full sm:w-48">
             <select
               value={selectedChapter}
               onChange={(e) => setSelectedChapter(e.target.value)}
-              className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
+              className="w-full text-xs border border-gray-300 rounded px-2.5 py-2 sm:py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
             >
               <option value="">All Chapters</option>
               {subjects
@@ -391,11 +391,11 @@ export const QuestionBankPage: React.FC = () => {
           </div>
         )}
 
-        <div className="w-36">
+        <div className="w-full sm:w-36">
           <select
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
-            className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            className="w-full text-xs border border-gray-300 rounded px-2.5 py-2 sm:py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
           >
             <option value="">All Types</option>
             <option value="SINGLE_CHOICE">Single Choice</option>
@@ -404,11 +404,11 @@ export const QuestionBankPage: React.FC = () => {
           </select>
         </div>
 
-        <div className="w-32">
+        <div className="w-full sm:w-32">
           <select
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="w-full text-xs border border-gray-300 rounded px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
+            className="w-full text-xs border border-gray-300 rounded px-2.5 py-2 sm:py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-600"
           >
             <option value="">All Difficulties</option>
             <option value="EASY">Easy</option>
@@ -417,7 +417,7 @@ export const QuestionBankPage: React.FC = () => {
           </select>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="flex-1 min-w-[200px] flex items-center gap-1">
+        <form onSubmit={handleSearchSubmit} className="w-full sm:flex-1 sm:min-w-[200px] flex items-center gap-1">
           <input
             type="text"
             placeholder="Search keywords or tags..."
