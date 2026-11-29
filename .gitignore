@@ -12,7 +12,6 @@ client/dist/
 server/dist/
 build/
 *.tsbuildinfo
-server/uploads/
 
 # Environment & Secrets (NEVER COMMIT SENSITIVE DATA)
 .env

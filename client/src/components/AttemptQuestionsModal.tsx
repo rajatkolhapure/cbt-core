@@ -11,11 +11,15 @@ import {
 import api from '../api/client';
 import MathRenderer from './common/MathRenderer';
 
+type OptionItem =
+  | string
+  | { text?: string; latex?: string; value?: string; imageUrl?: string; diagramUrl?: string };
+
 interface ReviewQuestion {
   questionId: string;
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'NUMERICAL' | string;
   text: string;
-  options?: string[] | null;
+  options?: OptionItem[] | null;
   imageUrl?: string | null;
   correctAnswer: unknown;
   explanation?: string | null;
@@ -322,6 +326,15 @@ export const AttemptQuestionsModal: React.FC<AttemptQuestionsModalProps> = ({
                         {Array.isArray(q.options) && q.options.length > 0 && (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                             {q.options.map((opt, optIdx) => {
+                              const optionText =
+                                typeof opt === 'string'
+                                  ? opt
+                                  : String(opt?.text ?? opt?.latex ?? opt?.value ?? '');
+                              const optionImageUrl =
+                                typeof opt === 'object' && opt !== null
+                                  ? opt.imageUrl || opt.diagramUrl || null
+                                  : null;
+
                               const isCorrectOpt =
                                 q.type === 'SINGLE_CHOICE'
                                   ? Number(q.correctAnswer) === optIdx
@@ -346,8 +359,16 @@ export const AttemptQuestionsModal: React.FC<AttemptQuestionsModalProps> = ({
                                   <span className="font-mono font-bold shrink-0">
                                     ({String.fromCharCode(65 + optIdx)})
                                   </span>
-                                  <div className="flex-1 min-w-0">
-                                    <MathRenderer content={opt} />
+                                  <div className="flex-1 min-w-0 space-y-2">
+                                    {optionText && <MathRenderer content={optionText} />}
+                                    {optionImageUrl && (
+                                      <img
+                                        src={optionImageUrl}
+                                        alt={`Option ${String.fromCharCode(65 + optIdx)} diagram`}
+                                        className="max-h-40 max-w-full rounded-lg border border-[#263044] object-contain bg-[#0B0F17] p-1.5"
+                                        loading="lazy"
+                                      />
+                                    )}
                                   </div>
                                   {isCorrectOpt && (
                                     <span className="shrink-0 font-mono text-[10px] font-bold uppercase text-[#10B981]">
