@@ -42,7 +42,7 @@ export const TestScoreGraph: React.FC<TestScoreGraphProps> = ({
         <div className="flex h-[320px] items-center justify-center">
           <div className="flex items-center gap-3 font-mono text-xs text-[#D4A373]">
             <div className="size-5 border-2 border-[#D4A373] border-t-transparent rounded-full animate-spin" />
-            <span>&gt; FETCHING TELEMETRY STREAM FROM NEON DB...</span>
+            <span>Just fetching data...</span>
           </div>
         </div>
       </section>
@@ -84,11 +84,8 @@ export const TestScoreGraph: React.FC<TestScoreGraphProps> = ({
     <section className="mt-6 rounded-2xl border border-[#263044] bg-[#151C2C] p-5 sm:p-6 shadow-xl">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-[#C85A32]">
-            // TELEMETRY &amp; PERFORMANCE OVERVIEW
-          </p>
-          <h2 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[#F3F4F6]">
-            Normalized performance score
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F3F4F6]">
+            Performance Score
           </h2>
         </div>
         <div className="flex items-center gap-3">

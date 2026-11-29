@@ -158,11 +158,25 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
       0
     );
 
+    // Check for any in-progress/paused attempts so newly assigned tests show "Start Test" vs "Resume Test"
+    const inProgressAttempts = await prisma.attempt.findMany({
+      where: {
+        userId,
+        state: { in: [AttemptState.IN_PROGRESS, AttemptState.PAUSED] },
+      },
+      select: { examId: true },
+    });
+    const inProgressExamIds = new Set(inProgressAttempts.map((a) => a.examId));
+
     // Detailed assigned tests format for the UI docket (exclude completed)
     const assignedTestsList = assignments
       .filter((a) => a.status !== AssignmentStatus.completed)
-      .map(({ exam }) => {
+      .map(({ exam, status }) => {
         const qCount = exam.sections.reduce((acc, s) => acc + s.questionCount, 0);
+        const effectiveStatus =
+          status === AssignmentStatus.in_progress || inProgressExamIds.has(exam.id)
+            ? AssignmentStatus.in_progress
+            : status;
         return {
           id: exam.id,
           name: exam.title,
@@ -171,6 +185,7 @@ const getStudentStatsHandler = async (req: AuthRequest, res: Response, next: Nex
           questionsCount: qCount || 25,
           format: exam.examEnvironment === 'FULLSCREEN_BROWSER' ? 'CBT-STRICT' : 'STANDARD',
           formula: 'Calculus & Kinetics Verification: $\\nabla \\cdot \\vec{E} = \\frac{\\rho}{\\varepsilon_0}$',
+          status: effectiveStatus,
         };
       });
 
@@ -225,8 +240,21 @@ const buildAssignedTestsList = async (userId: string) => {
     orderBy: { assignedAt: 'desc' },
   });
 
+  const inProgressAttempts = await prisma.attempt.findMany({
+    where: {
+      userId,
+      state: { in: [AttemptState.IN_PROGRESS, AttemptState.PAUSED] },
+    },
+    select: { examId: true },
+  });
+  const inProgressExamIds = new Set(inProgressAttempts.map((a) => a.examId));
+
   return assignments.map(({ exam, status }) => {
     const qCount = exam.sections.reduce((acc, s) => acc + s.questionCount, 0);
+    const effectiveStatus =
+      status === AssignmentStatus.in_progress || inProgressExamIds.has(exam.id)
+        ? AssignmentStatus.in_progress
+        : status;
     return {
       id: exam.id,
       name: exam.title,
@@ -235,7 +263,7 @@ const buildAssignedTestsList = async (userId: string) => {
       questionsCount: qCount || 25,
       format: exam.examEnvironment === 'FULLSCREEN_BROWSER' ? 'CBT-STRICT' : 'STANDARD',
       formula: 'Calculus & Kinetics Verification: $\\nabla \\cdot \\vec{E} = \\frac{\\rho}{\\varepsilon_0}$',
-      status,
+      status: effectiveStatus,
     };
   });
 };

@@ -129,7 +129,7 @@ export const HomeOverview: React.FC = () => {
       if (err.response?.status === 401) {
         setLoadError('Session expired or unauthorized. Please log in again.');
       } else {
-        setLoadError('Failed to load candidate telemetry stream from Neon DB.');
+        setLoadError('Failed to load performance data.');
       }
     } finally {
       setIsLoading(false);

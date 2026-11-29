@@ -15,7 +15,7 @@ interface SingleCardProps {
   trend?: string;
   tone?: 'muted' | 'good' | 'bad';
   emptyMessage?: string;
-  topBorderClass: string;
+  topBorderClass?: string;
   iconPillClass: string;
 }
 
@@ -26,7 +26,7 @@ function StatItem({
   trend,
   tone = 'muted',
   emptyMessage,
-  topBorderClass,
+  topBorderClass = '',
   iconPillClass,
 }: SingleCardProps) {
   const trendColor =
@@ -110,7 +110,6 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={FileText}
         label="ASSIGNED TESTS"
         value={assignedDisplay}
-        topBorderClass="border-t-2 border-[#D4A373]"
         iconPillClass="bg-[#D4A373]/10 text-[#D4A373]"
         emptyMessage={stats.assignedTestsCount === 0 ? 'No papers currently assigned' : undefined}
       />
@@ -134,7 +133,6 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         value={accuracyDisplay}
         trend={stats.accuracy >= 75 ? '↑ HIGH MASTERY' : stats.accuracy >= 40 ? '• NOMINAL' : undefined}
         tone={isAccuracyGood ? 'good' : stats.accuracy > 0 ? 'bad' : 'muted'}
-        topBorderClass={isAccuracyGood ? 'border-t-2 border-[#10B981]' : 'border-t-2 border-amber-500/80'}
         iconPillClass={isAccuracyGood ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}
       />
 
@@ -143,7 +141,6 @@ export const StudentStatsCard: React.FC<StudentStatsCardsGridProps> = ({ stats, 
         icon={Crosshair}
         label="QUESTIONS PRACTICED"
         value={stats.questionsPracticedCount}
-        topBorderClass="border-t-2 border-[#C85A32]"
         iconPillClass="bg-[#C85A32]/10 text-[#C85A32]"
       />
     </div>

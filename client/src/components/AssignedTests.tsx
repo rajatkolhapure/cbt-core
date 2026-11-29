@@ -125,46 +125,51 @@ const AssignedTests: React.FC<AssignedTestsProps> = ({ tests, onListChange, isLo
         </div>
       )}
 
-      {tests.map((test, index) => (
-        <article
-          key={test.id}
-          className={`flex flex-col gap-5 rounded-2xl border border-[#263044] bg-[#151C2C] p-5 sm:flex-row sm:items-center sm:justify-between shadow-lg ${
-            index === 0 ? 'border-l-4 border-l-[#C85A32]' : ''
-          }`}
-        >
-          {/* Test meta info */}
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-[#F3F4F6]">{test.name}</h2>
-            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#8791A5]">
-              <span className="inline-flex items-center gap-1.5">
-                <Clock size={13} className="text-[#D4A373]" />
-                <span>{test.duration}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <FileText size={13} className="text-[#D4A373]" />
-                <span>{test.questionsCount} Questions</span>
-              </span>
-            </div>
-          </div>
+      {tests.map((test, index) => {
+        const isInProgress = test.status === 'in_progress';
+        const ctaLabel = isInProgress ? 'Resume Test' : 'Start Test';
 
-          {/* Resume Test CTA */}
-          <button
-            onClick={() => handleResumeTest(test)}
-            disabled={resumingId === test.id}
-            className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C85A32] hover:bg-[#B54E29] text-white px-5 py-3 font-mono text-[10px] font-bold uppercase tracking-[.16em] transition active:translate-y-[1px] shadow-md focus:outline-none focus:ring-2 focus:ring-[#C85A32]/60 disabled:opacity-60 disabled:cursor-not-allowed"
-            aria-label={`Resume test: ${test.name}`}
+        return (
+          <article
+            key={test.id}
+            className={`flex flex-col gap-5 rounded-2xl border border-[#263044] bg-[#151C2C] p-5 sm:flex-row sm:items-center sm:justify-between shadow-lg ${
+              index === 0 ? 'border-l-4 border-l-[#C85A32]' : ''
+            }`}
           >
-            {resumingId === test.id ? (
-              <Loader2 size={15} className="animate-spin" />
-            ) : (
-              <>
-                <span>Resume Test</span>
-                <ArrowRight size={15} />
-              </>
-            )}
-          </button>
-        </article>
-      ))}
+            {/* Test meta info */}
+            <div className="space-y-2">
+              <h2 className="text-lg font-bold text-[#F3F4F6]">{test.name}</h2>
+              <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#8791A5]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock size={13} className="text-[#D4A373]" />
+                  <span>{test.duration}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <FileText size={13} className="text-[#D4A373]" />
+                  <span>{test.questionsCount} Questions</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Start / Resume Test CTA */}
+            <button
+              onClick={() => handleResumeTest(test)}
+              disabled={resumingId === test.id}
+              className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C85A32] hover:bg-[#B54E29] text-white px-5 py-3 font-mono text-[10px] font-bold uppercase tracking-[.16em] transition active:translate-y-[1px] shadow-md focus:outline-none focus:ring-2 focus:ring-[#C85A32]/60 disabled:opacity-60 disabled:cursor-not-allowed"
+              aria-label={`${ctaLabel}: ${test.name}`}
+            >
+              {resumingId === test.id ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <>
+                  <span>{ctaLabel}</span>
+                  <ArrowRight size={15} />
+                </>
+              )}
+            </button>
+          </article>
+        );
+      })}
     </div>
   );
 };

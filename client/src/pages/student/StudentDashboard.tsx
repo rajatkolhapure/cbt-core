@@ -76,7 +76,7 @@ interface SingleCardProps {
   trend?: string;
   tone?: 'muted' | 'good' | 'bad';
   emptyMessage?: string;
-  topBorderClass: string;
+  topBorderClass?: string;
   iconPillClass: string;
 }
 
@@ -87,7 +87,7 @@ function StatItem({
   trend,
   tone = 'muted',
   emptyMessage,
-  topBorderClass,
+  topBorderClass = '',
   iconPillClass,
 }: SingleCardProps) {
   const trendColor =
@@ -210,7 +210,7 @@ export const StudentDashboard: React.FC = () => {
       if (err.response?.status === 401) {
         setLoadError('Session expired or unauthorized. Please log in again.');
       } else {
-        setLoadError('Failed to load candidate telemetry stream from Neon DB.');
+        setLoadError('Failed to load performance data.');
       }
     } finally {
       setIsLoading(false);
@@ -453,7 +453,6 @@ export const StudentDashboard: React.FC = () => {
                     icon={FileText}
                     label="ASSIGNED TESTS"
                     value={assignedDisplay}
-                    topBorderClass="border-t-2 border-[#D4A373]"
                     iconPillClass="bg-[#D4A373]/10 text-[#D4A373]"
                     emptyMessage={stats.assignedTestsCount === 0 ? 'No papers currently assigned' : undefined}
                   />
@@ -477,7 +476,6 @@ export const StudentDashboard: React.FC = () => {
                     value={accuracyDisplay}
                     trend={stats.accuracy >= 75 ? '↑ HIGH MASTERY' : stats.accuracy >= 40 ? '• NOMINAL' : undefined}
                     tone={isAccuracyGood ? 'good' : stats.accuracy > 0 ? 'bad' : 'muted'}
-                    topBorderClass={isAccuracyGood ? 'border-t-2 border-[#10B981]' : 'border-t-2 border-amber-500/80'}
                     iconPillClass={isAccuracyGood ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}
                   />
 
@@ -486,7 +484,6 @@ export const StudentDashboard: React.FC = () => {
                     icon={Crosshair}
                     label="QUESTIONS PRACTICED"
                     value={stats.questionsPracticedCount}
-                    topBorderClass="border-t-2 border-[#C85A32]"
                     iconPillClass="bg-[#C85A32]/10 text-[#C85A32]"
                   />
                 </div>
@@ -513,11 +510,8 @@ export const StudentDashboard: React.FC = () => {
                 <section className="mt-6 rounded-2xl border border-[#263044] bg-[#151C2C] p-5 sm:p-6 shadow-xl">
                   <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[.2em] text-[#C85A32]">
-                        // TELEMETRY &amp; PERFORMANCE OVERVIEW
-                      </p>
-                      <h2 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-[#F3F4F6]">
-                        Normalized performance score
+                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F3F4F6]">
+                        Performance Score
                       </h2>
                     </div>
                     <div className="flex items-center gap-3">
